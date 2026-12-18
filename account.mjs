@@ -1,3 +1,4 @@
+import {emailReady} from './auth-config.mjs';
 import {
   $, $$, account, avatar, byId, catalogue, dialog, esc, humanName, icon, people, persist,
   prefs, loadProfile, raceDateText, profileLink, refresh, setQuery, shortDate, t, text, toast, useAccount, navigate, url,
@@ -61,6 +62,14 @@ function emailView(root,signal,candidate,mode='login',value=''){
   </section></div>`;
   const form=$('form',root),input=$('#username',root),alert=$('[role=alert]',form);
   const show=mode=>emailView(root,signal,candidate,mode,input?.value);
+  if(!emailReady&&(signup||recover)){
+    alert.hidden=false;
+    alert.textContent=t('Email delivery is being set up. Please try again later.', 'Envoi de courriels en configuration. Réessayez plus tard.', '邮件服务正在配置中，请稍后再试。');
+    form.querySelector('[type=submit]').disabled=true;
+    form.onsubmit=e=>e.preventDefault();
+    $('[data-mode]',root).onclick=()=>show('login');
+    return;
+  }
   if(issue){alert.textContent=problem(issue);alert.hidden=false;issue=''}
   $('[data-mode]',root).onclick=()=>fresh?logout():show(login?'signup':'login');
   if(login){
