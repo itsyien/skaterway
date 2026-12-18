@@ -1,0 +1,34 @@
+.account-login {max-width: 500px}
+.account-settings {max-width: 720px}
+.account-head,.account-actions,.account-entry,.account-note {display:flex;align-items:center;gap:12px}
+.account-head,.account-actions {justify-content:space-between;flex-wrap:wrap}
+.account-head h1,.account-entry,.account-settings .sw-row {overflow-wrap:anywhere}
+.account-head h1,.account-login h1 {font-size:clamp(26px,3vw,34px);line-height:1.18}
+.account-head small {font-weight:650}
+.account-login p,.account-settings p,.account-dialog p {color:var(--sub);font-size:15px;line-height:1.55}
+.account-password>div {position:relative;margin-top:6px}
+.account-password input {padding-right:50px}
+.account-password button {position:absolute;right:1px;top:50%;transform:translateY(-50%)}
+.account-hint {margin-top:-11px}
+.account-note {align-items:flex-start;border-top:1px solid var(--line);padding-top:16px;color:var(--muted);line-height:1.55}
+.account-note .i {color:var(--link);margin-top:1px}
+.account-login .text-link {align-self:center;min-height:36px}
+.account-login [role=alert],.account-dialog [role=alert],.account-actions [data-delete] {color:var(--deep-red);font-size:14px}
+.account-settings .sw-row,.account-dialog .sw-row {padding:12px 4px}
+.account-settings a.sw-row {border-bottom:1px solid var(--line)}
+.account-settings .sw-row:hover,.account-dialog .sw-row:hover {color:var(--link);background:var(--soft)}
+.account-settings .search-field {width:100%}
+.account-matches:not(:empty) {margin-top:12px}
+.account-toggle {display:flex;align-items:flex-start;gap:12px;cursor:pointer;font-size:16px;color:var(--navy)}
+.account-toggle input {width:19px;height:19px;min-height:0;flex:none;margin:2px 0 0}
+.account-toggle small {display:block;font-weight:450;margin-top:4px;line-height:1.5}
+.account-actions button,.account-settings .text-link {min-height:44px}
+.profile-account {display:inline-flex;align-items:center;min-height:36px;font-size:14px}
+@media(max-width:560px){
+  .account-settings,.account-login {padding-block:18px}
+  .account-settings .panel,.account-login .panel {padding:18px}
+  .account-actions {gap:0 16px}
+  .account-settings input,.account-dialog input,.account-login input {font-size:16px}
+  .account-head button {padding-inline:12px}
+}
+.sw-picker small {overflow-wrap:anywhere}

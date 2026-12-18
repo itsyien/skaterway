@@ -1,0 +1,70 @@
+#universal{position:relative;flex:1 1 340px;min-width:0;max-width:390px;z-index:20}
+.us-field{display:flex;align-items:center;padding:0 12px;background:var(--soft);border:1px solid var(--border);border-radius:12px;gap:10px;color:var(--muted);transition:border-color .15s,box-shadow .15s}
+.us-field:focus-within{background:white;border-color:var(--focus);box-shadow:0 0 0 3px #2167ab15}
+#us-input{flex:1;min-width:0;width:0;background:none;padding:0;border:none;height:42px;min-height:0;font-size:15px;color:var(--navy);outline:none;box-shadow:none}
+#us-close{margin-right:-10px;width:38px;height:40px}
+#us-popup,.us-group{background:white;border-radius:16px;border:1px solid var(--line)}
+#us-popup{position:absolute;right:0;top:calc(100% + 8px);width:min(500px,95vw);overflow:auto;overscroll-behavior:contain;box-shadow:0 14px 38px #0b1d3526;overflow-wrap:anywhere}
+#us-popup .us-group{border:0;border-radius:0}
+.us-head,.us-head a,.us-row,.us-recent,.us-recent a,.us-all,.us-tabs,.us-video{display:flex;align-items:center}
+.us-head,.us-recent{justify-content:space-between;padding:0 18px;gap:8px}
+.us-head{min-height:46px;background:var(--soft);border-bottom:1px solid var(--line)}
+.us-head h2{font-size:16px;letter-spacing:-.02em;margin:0}
+.us-head h2 span{font-size:13px;font-weight:500;color:var(--muted);padding-left:5px}
+.us-head a,.us-head button,.us-all{color:var(--link);font-size:14px;font-weight:700;gap:4px;min-height:40px}
+.us-head a:hover,.us-head button:hover{text-decoration:underline}
+.us-row,.us-recent a,.us-all{padding:14px 18px;gap:14px;line-height:1.38}
+.us-row>span{flex:1;min-width:0}
+.us-row>.i,.us-recent .i{color:var(--muted);flex:none}
+.us-row+.us-row,.us-all{border-top:1px solid var(--line)}
+.us-row:hover,.us-recent:hover,.us-all:hover,.us-row:focus-visible{background:var(--hover)}
+.us-row small{display:block;color:var(--muted);font-size:14px;margin-top:3px}
+.us-time,.us-video{margin-left:9px;display:inline-flex;font-size:14px;color:var(--link);gap:4px;font-variant-numeric:tabular-nums}
+.us-time{color:var(--deep-red)}
+#us-popup .us-row{font-size:15px;padding:10px 16px;gap:10px}
+#us-popup .us-row small{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#us-popup .us-head{min-height:39px}
+#us-popup .us-head h2{font-size:14px}
+#us-popup :focus-visible{outline-offset:-3px}
+.us-all{position:sticky;bottom:0;background:white;justify-content:center;min-height:48px}
+.us-recent a{flex:1;padding:12px 0}
+.us-recent button{width:40px;height:42px;margin-right:-10px}
+.us-note{color:var(--muted);font-size:14px;padding:16px 0}
+#us-popup .us-note{padding:18px}
+.us-page{max-width:920px;overflow-wrap:anywhere}
+.us-page h1 span{color:var(--muted);font-weight:500}
+.us-tabs{gap:6px;flex-wrap:wrap;margin:18px 0 22px}
+.us-tabs a{border-radius:9px;padding:10px 16px;color:var(--sub);font-weight:650;font-size:15px}
+.us-tabs a:hover{background:white}
+.us-tabs a[aria-current]{background:var(--navy);color:white}
+.us-page .us-group{overflow:hidden;margin-bottom:18px;box-shadow:var(--shadow)}
+.us-page .us-group :focus-visible{outline-offset:-3px}
+@media(min-width:911px){
+  .topbar nav{margin-inline:auto}
+  .topbar{gap:clamp(16px,2vw,32px)}
+}
+@media(max-width:910px){
+  .topbar{display:grid;grid-template-columns:1fr auto;grid-template-rows:58px auto;height:auto;gap:0;padding-bottom:11px}
+  .topbar .brand{justify-self:start}
+  #universal{grid-row:2;grid-column:1/-1;max-width:none}
+  #us-input{font-size:16px}
+  #us-popup{width:100%}
+}
+@media(max-width:580px){
+  .us-tabs{gap:2px;margin:14px 0}
+  .us-tabs a{padding:10px 7px;font-size:13px}
+  .us-row{padding:13px 12px;gap:9px}
+  .us-head{padding:0 12px}
+  .us-time,.us-video{margin-left:0;margin-right:5px}
+  #us-popup{width:100vw;right:calc(50% - 50vw);border-radius:0 0 14px 14px}
+  #us-popup .us-row{padding-inline:12px}
+}
+#us-input::-webkit-search-cancel-button{display:none}
+.us-page h1 span{margin-left:.18em}
+@media(max-width:580px){
+  .us-page h1{font-size:22px}
+  .us-page h1 span{display:block;margin:4px 0 0;font-size:18px}
+  .us-tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+  .us-tabs a{grid-column:span 2;text-align:center;background:white;font-size:13px;padding:10px 2px}
+  .us-tabs a:nth-last-child(-n+2){grid-column:span 3}
+}

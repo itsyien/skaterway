@@ -1,0 +1,44 @@
+@media(max-width:530px){
+ .personal-line:has(> .avatar) > .btn{width:100%}
+}
+[data-edit-avatar]{position:relative;display:flex;flex:none;border-radius:50%}
+[data-edit-avatar] span{display:grid;place-items:center;position:absolute;bottom:-2px;right:-3px;border:2px solid var(--ice);background:var(--navy);color:white;border-radius:50%;width:25px;height:25px}
+[data-edit-avatar]:hover span{background:var(--link)}
+dialog.portrait-editor{width:min(430px,calc(100% - 24px));max-height:94dvh}
+.portrait-editor .dialog-head{padding:9px 14px 9px 20px}
+.portrait-editor .dialog-head h2{font-size:21px}
+.portrait-editor .dialog-body{padding:16px 20px 20px}
+.portrait-head{display:flex;align-items:center;gap:18px;margin-bottom:15px;color:var(--navy);font-size:21px;line-height:1.18;letter-spacing:-.025em}
+.portrait-head img.large{width:clamp(85px,15dvh,120px);height:auto;aspect-ratio:1}
+.portrait-options{font-size:14px;color:var(--sub)}
+.portrait-options form{display:grid;gap:14px}
+.portrait-options fieldset{border:0;min-width:0;padding:0}
+.portrait-options legend{padding:0;color:var(--navy);font-weight:740;font-size:15px;margin-bottom:7px}
+.looks{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+.looks label{position:relative;justify-items:center;align-content:center;gap:4px;padding:6px 0;border:1px solid var(--line);border-radius:11px;background:var(--soft);cursor:pointer;font-size:13px;min-height:44px;color:var(--ink)}
+.looks img{width:clamp(36px,6dvh,49px);border-radius:50%}
+.looks label:has(:checked){background:#ecf4ff;border-color:var(--link);box-shadow:inset 0 0 0 1px var(--link)}
+.looks label:has(:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+.looks label:hover{border-color:var(--link)}
+.looks input{position:absolute;opacity:0;inset:0;height:100%;min-height:0;cursor:pointer}
+.looks label:has([name=helmet]){background:none;border:0;box-shadow:none}
+.looks [name=helmet]+span{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;box-shadow:inset 0 0 0 1px #0b1d3526;color:white}
+.looks [name=helmet]:checked+span{outline:2px solid var(--navy);outline-offset:3px}
+.looks [name=helmet]:not(:checked)+span svg{visibility:hidden}
+.looks [name=helmet]:is([value="2"],[value="4"],[value="5"])+span{color:var(--navy)}
+.portrait-options [role=alert]{color:var(--deep-red)}
+@media(max-width:400px),(max-height:720px){
+ .portrait-editor .dialog-body{padding:12px 14px 16px}
+ .looks{gap:5px}
+ .looks label{font-size:12px}
+ .portrait-options form{gap:10px}
+ .portrait-options legend{margin-bottom:4px}
+ .portrait-head{margin-bottom:10px;font-size:18px}
+ .portrait-options{font-size:13px;line-height:1.4}
+}
+@media(max-height:680px){
+ .portrait-head img.large{width:72px}
+ .portrait-editor .dialog-head{padding-block:4px}
+ .portrait-options form{gap:7px}
+ .portrait-editor .dialog-body{padding-block:10px}
+}

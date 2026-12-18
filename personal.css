@@ -1,0 +1,33 @@
+#section-links.me-links a[data-sub=account]{padding-inline:10px}
+.personal{max-width:900px;overflow-wrap:anywhere}
+.personal-line{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap}
+.personal-line small{color:var(--muted);display:block;margin:3px 0}
+.personal-line .text-link,.season>.text-link{min-height:42px}
+.profile>.personal-line,.milestones{margin-bottom:24px}
+.milestones p{margin:12px 0}
+.milestones summary,.personal summary{cursor:pointer;font-weight:650;padding-block:10px}
+.personal .sw-row,.milestones .sw-row{margin-top:5px;gap:12px}
+.personal .sw-row:hover,.milestones .sw-row:hover{background:var(--soft)}
+.personal .numeric,.milestones .numeric{white-space:nowrap;font-size:18px}
+.milestones .numeric{color:#126454}
+.season{border-top:3px solid var(--navy)}
+.season select{width:auto;min-width:115px}
+@media(max-width:740px){
+  .personal .panel{padding:16px}
+  .personal-line{gap:8px}
+  .personal-line .btn{padding-inline:11px}
+  .personal .personal-line h2{font-size:18px}
+  .personal .numeric,.milestones .numeric{font-size:16px}
+}
+@media(max-width:530px){
+  #section-links.me-links{justify-content:space-between;gap:0}
+  #section-links.me-links a{font-size:clamp(11px,3.25vw,14px);padding-inline:5px}
+  #section-links.me-links a[data-sub=account]{padding-inline:6px}
+  :lang(fr) #section-links.me-links a{font-size:clamp(10px,3vw,14px);padding-inline:3px}
+  .personal h1{font-size:24px}
+  .personal .panel{padding:14px}
+}
+.personal-line h1{overflow-wrap:anywhere}
+@media(max-width:480px){
+  .personal .personal-line h1,.profile .personal-line h1{font-size:22px}
+}

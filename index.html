@@ -1,66 +1,93 @@
 <!doctype html>
-<html lang="en" data-type="software">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#102b40" />
-    <meta name="application-name" content="Skaterway" />
-    <meta
-      name="description"
-      content="Check the Canadian meet calendar, find results and replays for Alberta-related meets, or compare two skaters."
-    />
-    <meta name="page-type" content="software" />
-    <meta name="site-kind" content="software" />
-    <meta property="og:title" content="Skaterway: Speed Skating Result &amp; Race Replays" />
-    <meta
-      property="og:description"
-      content="Check the Canadian meet calendar, find results and replays for Alberta-related meets, or compare two skaters."
-    />
-    <title>Skaterway: Speed Skating Result &amp; Race Replays</title>
-    <link rel="canonical" href="https://skaterway.ca/" />
-    <link rel="icon" href="./oval.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="./styles.css" />
-    <script type="module" src="./app.js"></script>
-  </head>
-  <body>
-    <a href="#content" id="skip" class="skip">Skip to content</a>
-    <header>
-      <div class="shell mast">
-        <a class="brand" href="#/" aria-label="Skaterway"><img src="./oval.svg" width="36" height="36" alt="" /><span class="brand-copy">Skaterway<small>Speed Skating Result &amp; Race Replays</small></span></a>
-        <nav id="nav" aria-label="Main navigation"></nav>
-        <div class="mast-tools">
-          <select id="language" class="lang" aria-label="Language">
-            <option value="en" lang="en">English</option>
-            <option value="fr" lang="fr">Français</option>
-            <option value="zh" lang="zh">中文</option>
-          </select>
-          <button id="site-info" type="button" aria-label="Information" disabled>
-            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
-              <circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r="1" fill="currentColor" stroke="none"/>
-            </svg>
-          </button>
-        </div>
-      </div>
-    </header>
-    <div class="preview-notice">
-      <p class="shell" id="preview-notice">Beta · Results from meets with ties to Alberta. More regions to come.</p>
-    </div>
-    <main id="content" tabindex="-1" class="shell" aria-busy="true">
-      <p class="panel">Loading results…</p>
-    </main>
-    <footer class="shell">
-      <a class="foot-brand" href="#/">Skaterway<span class="brand-descriptor">: Speed Skating Result &amp; Race Replays</span></a
-      ><span id="updated"></span>
-      <p id="source-note">Profiles use public meet records. We never collect contact details or other private information for them. For reference only. Official results take precedence. Cloudflare counts visits to the public site.</p>
-    </footer>
-    <script>
-      if (location.origin === "https://skaterway.ca") {
-        const beacon = document.createElement("script");
-        beacon.src = "https://static.cloudflareinsights.com/beacon.min.js";
-        beacon.defer = true;
-        beacon.dataset.cfBeacon = '{"token":"afe4184fc0e54530952ad7b2081f8ad2","spa":false}';
-        document.body.append(beacon);
-      }
-    </script>
-  </body>
+<html lang="en-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0B1D35">
+  <meta name="color-scheme" content="light">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Skaterway</title>
+  <meta name="description" content="Find Canadian short track competitions, follow your races and explore results, splits and indexed video.">
+  <link rel="icon" href="oval.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/dm-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/barlow-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="system.css?v=opponents1">
+  <link rel="stylesheet" href="meet.css?v=racing1">
+  <link rel="stylesheet" href="results.css?v=pace1">
+  <link rel="stylesheet" href="day.css?v=racing1">
+  <link rel="stylesheet" href="universal.css?v=search2">
+  <link rel="stylesheet" href="today.css?v=home-banner4">
+  <link rel="stylesheet" href="personal.css?v=2">
+  <link rel="stylesheet" href="avatar.css?v=1">
+  <link rel="stylesheet" href="account.css?v=phase4a">
+  <link rel="stylesheet" href="explore.css?v=podium1">
+  <link rel="stylesheet" href="community.css?v=following3">
+  <link rel="stylesheet" href="feed.css?v=opponents1">
+  <script type="importmap">
+    {"imports":{
+      "./skater-art.mjs":"./skater-art.mjs?v=2",
+      "./avatar.mjs":"./avatar.mjs?v=2",
+      "./icons.mjs":"./icons.mjs?v=avatar1",
+      "./personal.mjs":"./personal.mjs?v=avatar1",
+      "./account.mjs":"./account.mjs?v=opponents1",
+      "./vault.mjs":"./vault.mjs?v=phase4a",
+      "./race-video.mjs":"./race-video.mjs?v=phase4a",
+      "./explore.mjs":"./explore.mjs?v=podium1",
+      "./explore-model.mjs":"./explore-model.mjs?v=phase4a",
+      "./results.mjs?v=phase1b":"./results.mjs?v=racing1",
+      "./meet-actions.mjs?v=phase1b":"./meet-actions.mjs?v=meet-links2",
+      "./finish.mjs":"./finish.mjs?v=watch2",
+      "./tools.mjs":"./tools.mjs?v=pace1",
+      "./race-model.mjs":"./race-model.mjs?v=pace1",
+      "./day.mjs?v=phase1b":"./day.mjs?v=racing1",
+      "./rink.mjs?v=phase1b":"./rink.mjs?v=racing1",
+      "./race-day-model.mjs":"./race-day-model.mjs?v=racing1",
+      "./race-day-model.mjs?v=phase1b":"./race-day-model.mjs?v=racing1",
+      "./ui.mjs":"./ui.mjs?v=avatar2",
+      "./day-store.mjs":"./day-store.mjs?v=phase4a",
+      "./navigation.mjs":"./navigation.mjs?v=phase4a",
+      "./saved.mjs":"./saved.mjs?v=racing1",
+      "./profiles.mjs":"./profiles.mjs?v=racing1",
+      "./profiles.mjs?v=activity1":"./profiles.mjs?v=racing1",
+      "./universal.mjs?v=activity1":"./universal.mjs?v=avatar2",
+      "./feed.mjs":"./feed.mjs?v=opponents1",
+      "./community-model.mjs":"./community-model.mjs?v=opponents1",
+      "./community.mjs":"./community.mjs?v=avatar1",
+      "./discovery.mjs?v=typing1":"./discovery.mjs?v=racing1",
+      "./shell.mjs?v=phase4a":"./shell.mjs?v=pace-note1",
+      "./home.mjs?v=activity1":"./home.mjs?v=opponents1"
+    }}
+  </script>
+  <link rel="modulepreload" href="shell.mjs?v=pace-note1">
+  <link rel="modulepreload" href="athlete-app.mjs?v=phase4a">
+</head>
+<body>
+  <a class="skip" href="#main-content">Skip to content</a>
+  <header id="site-header"></header>
+  <div class="wrap" id="boot-notice" role="alert" data-boot-error hidden>
+    <div class="callout"><span class="grow"></span><button type="button" class="btn secondary" data-boot-retry>Retry</button></div>
+  </div>
+  <div id="updates" class="wrap" aria-live="polite"></div>
+  <div id="alerts" class="wrap" aria-live="assertive"></div>
+  <main id="main-content" tabindex="-1"><div class="boot-progress" aria-hidden="true"><img width="46" height="32" src="oval.svg" alt="">Skaterway</div><noscript>Skaterway needs JavaScript. Activez JavaScript. 请启用 JavaScript。</noscript></main>
+  <footer id="site-footer"></footer>
+  <dialog id="modal" aria-labelledby="dialog-title"></dialog>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <script type="module">
+    // Keep a way back even when the application module itself cannot be fetched.
+    import('./athlete-app.mjs?v=phase4a').catch(()=>{
+      const status=document.getElementById('boot-notice');
+      let lang='en';
+      try{lang=JSON.parse(localStorage.getItem('skaterway.device.1'))?.language||'en'}catch{}
+      const copy=lang==='fr'?['fr-CA','Impossible de charger Skaterway.','Réessayer']:
+        lang==='zh'?['zh-CN','Skaterway 加载失败。','重试']:['en-CA','Could not load Skaterway.','Try again'];
+      document.documentElement.lang=copy[0];
+      document.getElementById('main-content').replaceChildren();
+      status.querySelector('span').textContent=copy[1];
+      const retry=status.querySelector('button');
+      retry.textContent=copy[2];retry.onclick=()=>location.reload();
+      status.hidden=false;
+    });
+  </script>
+</body>
 </html>
