@@ -38,7 +38,7 @@ async function start() {
         '已保存成绩加载失败，仍可查看赛事日历。',
       ),
     );
-  await import('./shell.mjs?v=phase4a');
+  await import('./shell.mjs?v=cloud1');
 }
 start().catch(() => {
   document.documentElement.lang = language === 'zh' ? 'zh-CN' : language === 'fr' ? 'fr-CA' : 'en-CA';

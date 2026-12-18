@@ -284,10 +284,7 @@ export function serviceError(){
  return t('Live lookup is unavailable here. Use the official meet link.', 'Recherche en direct indisponible. Consultez le lien officiel.', '暂不支持实时查询，请查看官方赛事链接。');
 }
 export const serviceBase = '';
-export async function request(path,body,timeout=12000){
-  throw Error(serviceError());
-
-}
+export {request} from './cloud.mjs';
 // A race and its profile must come from the exact files indexed together.
 export async function verifiedRecord(name) {
   const expected = catalogue.files?.[name];

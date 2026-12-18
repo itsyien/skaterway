@@ -7,6 +7,115 @@ import { discardAccountSheets } from './day-store.mjs';
 import {disconnect} from './community.mjs';
 import { openAccount } from './vault.mjs';
 
+import {client,callback,recovering,checked,signOut,cloudSession} from './auth.mjs';
+
+let reset=false, issue='', active=false;
+if(client){
+  try{
+    const {session}=await checked(client.auth.getSession());
+    if(callback){
+      history.replaceState({},'','/#/account');
+      if(!session)issue='expired';
+    }
+    if(session){
+      reset=recovering;
+      useAccount(await cloudSession(session.user,prefs.language));
+    }
+  }catch{
+    if(callback)history.replaceState({},'','/#/account');
+    issue=callback?'expired':'offline';
+  }
+  client.auth.onAuthStateChange((event,session)=>{
+    if(active||event==='INITIAL_SESSION')return;
+    if(event==='SIGNED_OUT'&&account?.userId ||
+       event==='SIGNED_IN'&&session?.user.id!==account?.userId&&!issue)location.reload();
+  });
+}
+const cloudNote=()=>t('Your profile link and saved items sync across devices. Sign out on shared devices.',
+  'Votre profil lié et vos favoris sont synchronisés. Déconnectez-vous sur un appareil partagé.',
+  '关联档案与收藏可跨设备同步。在共享设备上请退出登录。');
+const cloudHint=()=>t('Use at least 6 characters.','Utilisez au moins 6 caractères.','请至少输入 6 个字符。');
+const forgot=()=>t('Forgot password?','Mot de passe oublié ?','忘记密码？');
+const sendReset=()=>t('Send reset link','Envoyer le lien de réinitialisation','发送重置链接');
+const back=()=>t('Back to sign in','Retour à la connexion','返回登录');
+function emailView(root,signal,candidate,mode='login',value=''){
+  const signup=mode==='signup', recover=mode==='recover', fresh=mode==='reset', login=mode==='login';
+  const title=signup?create():recover?sendReset():fresh?change():signIn();
+  let hasLocal=false;
+  try{hasLocal=Object.keys(localStorage).some(k=>k.startsWith('skaterway.account.1.'))}catch{}
+  root.innerHTML=`<div class="wrap page account-login"><section class="panel inset stack">
+    <h1 tabindex="-1">${title}</h1>
+    ${candidate?`<p>${esc(humanName(candidate))} · ${t('Review this link after signing in.','Confirmez le lien après connexion.','登录后可确认关联。')}</p>`:''}
+    <form class="stack" method="post">
+      ${fresh?`<p>${esc(prefs.name)}</p>`:`<label>${t('Email','Adresse courriel','邮箱')}<input id="username" type="email" autocomplete="username" autocapitalize="none" required maxlength="254" value="${esc(value)}"></label>`}
+      ${recover?'':signup||fresh?newPassword(true):password('current-pass',t('Password','Mot de passe','密码'))}
+      ${submit(title)}
+      <button hidden type="button" class="text-link" data-resend>${t('Resend confirmation','Renvoyer le courriel','重新发送验证邮件')}</button>
+    </form>
+    <div class="auth-links">
+      <button class="text-link" data-mode>${login?create():fresh?t('Sign out','Se déconnecter','退出登录'):back()}</button>
+      ${login?`<button class="text-link" data-forgot>${forgot()}</button>`:''}
+    </div>
+    ${login&&hasLocal?`<button class="text-link" data-local>${t('Use an existing browser account','Utiliser un compte local existant','使用已有本地账户')}</button>`:''}
+    <small class="account-note">${icon('shield-check',18)}<span>${cloudNote()}</span></small>
+  </section></div>`;
+  const form=$('form',root),input=$('#username',root),alert=$('[role=alert]',form);
+  const show=mode=>emailView(root,signal,candidate,mode,input?.value);
+  if(issue){alert.textContent=problem(issue);alert.hidden=false;issue=''}
+  $('[data-mode]',root).onclick=()=>fresh?logout():show(login?'signup':'login');
+  if(login){
+    const resend=$('[data-resend]',root);
+    resend.onclick=async()=>{
+      if(!input.reportValidity())return;
+      resend.disabled=true;
+      try{
+        await checked(client.auth.resend({type:'signup',email:input.value.trim(),options:{emailRedirectTo:location.origin+'/'}}));
+        resend.hidden=true;
+        alert.hidden=true;
+        toast(t('Check your inbox','Consultez vos courriels','请查收邮件'));
+      }catch(error){alert.textContent=problem(error.message);alert.hidden=false}
+      finally{resend.disabled=false}
+    };
+    $('[data-forgot]',root).onclick=()=>show('recover');
+    if(hasLocal)$('[data-local]',root).onclick=()=>signedOut(root,signal,candidate);
+  }
+  bindForm(form,async(current,next)=>{
+    const email=input?.value.trim(),redirectTo=location.origin+'/';
+    active=true;
+    try{
+      if(fresh){
+        await checked(client.auth.updateUser({password:next}));
+        reset=false;
+        refresh();
+        toast(t('Password changed','Mot de passe modifié','密码已修改'));
+        return;
+      }
+      const result=recover?await checked(client.auth.resetPasswordForEmail(email,{redirectTo})):
+        signup?await checked(client.auth.signUp({email,password:next,options:{emailRedirectTo:redirectTo}})):
+        await checked(client.auth.signInWithPassword({email,password:current}));
+      if(recover||!result.session){
+        if(signal.aborted||!form.isConnected)return;
+        $('section',root).innerHTML=`<h1 role="status">${t('Check your inbox','Consultez vos courriels','请查收邮件')}</h1>
+          <p>${recover?t('If this account exists, use the link to reset your password.','Si le compte existe, utilisez le lien de réinitialisation.','如该账户存在，请使用邮件中的链接重置密码。'):
+          t('Open the confirmation link to finish signing up. Already registered? Sign in below.','Ouvrez le lien pour confirmer votre adresse. Déjà inscrit ? Connectez-vous.','请打开邮件中的链接完成注册。已注册？请直接登录。')}</p>
+          <button class="btn primary">${back()}</button>`;
+        $('button',root).onclick=()=>show('login');
+        return;
+      }
+      useAccount(await cloudSession(result.session.user,prefs.language));
+      window.dispatchEvent(new Event('skaterway-account'));
+    }finally{active=false}
+  });
+}
+async function logout(){
+  await account.flush();
+  if(account.userId){
+    active=true;
+    try{await signOut()}catch{active=false;toast(problem('offline'));return}
+  }
+  leave();
+}
+
 const signIn = () => t('Sign in','Se connecter','登录');
 const create = () => t('Create account','Créer un compte','创建账户');
 const change = () => t('Change password','Modifier le mot de passe','修改密码');
@@ -18,7 +127,14 @@ const note = () => t('This browser only. Reloading or closing the tab signs you 
 
 function problem(code) {
   switch(code) {
-    case 'community': return t('Reconnect to the LAN to remove shared data first.','Reconnectez-vous au réseau pour effacer les données partagées.','请先连接局域网以清除共享数据。');
+    case 'community': return t('Reconnect to remove shared data.','Reconnectez-vous pour effacer les données partagées.','请联网以清除共享数据。');
+    case 'invalid_credentials': return t('Check your email and password.','Vérifiez votre courriel et votre mot de passe.','请检查邮箱和密码。');
+    case 'email_not_confirmed': return t('Confirm your email before signing in.','Confirmez votre courriel avant de vous connecter.','请先验证邮箱。');
+    case 'limited': return t('Too many attempts. Try again later.','Trop de tentatives. Réessayez plus tard.','尝试次数过多，请稍后重试。');
+    case 'expired': return t('This link expired. Request a new one.','Ce lien a expiré. Demandez-en un autre.','链接已过期，请重新申请。');
+    case 'weak_password': return cloudHint();
+    case 'same_password': return t('Choose a different password.','Choisissez un autre mot de passe.','请选择不同的密码。');
+    case 'offline': return t('Cannot reach your account. Check your connection and retry.','Compte inaccessible. Vérifiez votre connexion et réessayez.','无法连接账户，请检查网络后重试。');
     case 'credentials': return t('Check your username and password in this browser.','Vérifiez votre identifiant et votre mot de passe dans ce navigateur.','请检查此浏览器中的用户名和密码。');
     case 'exists': return t('That username is taken in this browser. Try signing in.','Cet identifiant existe ici. Essayez de vous connecter.','此浏览器中已有该用户名，请尝试登录。');
     case 'handle': return t('Use 3–32 letters, numbers, dots, dashes or underscores.','Utilisez 3 à 32 lettres, chiffres, points, tirets ou tirets bas.','请输入 3 至 32 个文字、数字、点、短横线或下划线。');
@@ -26,7 +142,7 @@ function problem(code) {
     case 'mismatch': return t('Passwords don’t match.','Les mots de passe ne correspondent pas.','两次密码不一致。');
     case 'unsupported': return t('Open Skaterway on localhost or HTTPS in a current browser.','Ouvrez Skaterway sur localhost ou HTTPS dans un navigateur récent.','请使用新版浏览器通过 localhost 或 HTTPS 打开。');
     case 'stale': return t('Account changed in another tab. Reload to sign in again.','Compte modifié ailleurs. Actualisez et reconnectez-vous.','账户已在其他标签页更改，请刷新后重新登录。');
-    default: return t('Couldn’t access this account. Check browser storage.','Compte inaccessible. Vérifiez le stockage du navigateur.','无法访问账户，请检查浏览器存储。');
+    default: if(client)return problem('offline'); return t('Couldn’t access this account. Check browser storage.','Compte inaccessible. Vérifiez le stockage du navigateur.','无法访问账户，请检查浏览器存储。');
   }
 }
 function password(id, title, fresh=false) {
@@ -34,9 +150,9 @@ function password(id, title, fresh=false) {
     <div><input id="${id}" type="password" autocomplete="${fresh?'new':'current'}-password" required maxlength="128">
     <button type="button" class="icon-btn" aria-label="${t('Show password','Afficher le mot de passe','显示密码')}" aria-pressed="false" data-reveal>${icon('eye',18)}</button></div></div>`;
 }
-function newPassword() {
+function newPassword(cloud=false) {
   return password('new-pass',t('New password','Nouveau mot de passe','新密码'),true) +
-    `<small class="account-hint">${lengthHint()}</small>` +
+    `<small class="account-hint">${cloud?cloudHint():lengthHint()}</small>` +
     password('confirm-pass',t('Confirm password','Confirmer le mot de passe','确认密码'),true);
 }
 const submit = label => `<p role="alert" hidden></p><button type="submit" class="btn primary">${label}</button>`;
@@ -58,10 +174,13 @@ function bindForm(form, action) {
     button.textContent=t('Please wait…','Un instant…','请稍候…');
     try {
       const next=$('#new-pass',form)?.value;
+      if(next!==undefined&&client&&(!account||account.userId)&&next.trim().length<6)throw Error('weak_password');
       if(next!==$('#confirm-pass',form)?.value)throw Error('mismatch');
       await action($('#current-pass',form)?.value,next);
     } catch(error) {
       feedback.textContent=problem(error.message);
+      const resend=$('[data-resend]',form);
+      if(resend)resend.hidden=error.message!=='email_not_confirmed';
       if (error.message==='credentials' && !$('#username',form)) {
         feedback.textContent=t('Incorrect current password.','Mot de passe actuel incorrect.','当前密码错误。');
       }
@@ -85,11 +204,12 @@ function signedOut(root, signal, candidate, signup=false, username='') {
       ${signup?newPassword():password('current-pass',t('Password','Mot de passe','密码'))}
       ${submit(title)}
     </form>
-    <button class="text-link" data-switch>${signup?t('Already registered? Sign in','Déjà un compte ? Se connecter','已有账户？登录'):create()}</button>
+    <button class="text-link" data-switch>${client?back():signup?t('Already registered? Sign in','Déjà un compte ? Se connecter','已有账户？登录'):create()}</button>
     <small class="account-note">${icon('shield-check',18)}<span>${note()}</span></small>
   </section></div>`;
   const input=$('#username',root);
   $('[data-switch]',root).onclick=()=>{
+    if(client)return emailView(root,signal,candidate);
     signedOut(root,signal,candidate,!signup,input.value);
     $('#username',root).focus();
   };
@@ -114,7 +234,7 @@ function credentials(deleting) {
     <input type="hidden" autocomplete="username" value="${esc(prefs.name)}">
     ${deleting?`<p>${esc(prefs.name)} · ${t('Permanently erase this account, its saved items and profile link. Guest data and public results stay unchanged.','Supprimer définitivement ce compte, ses favoris et son lien. Les données invité et les résultats publics restent intacts.','将永久删除此账户、收藏和档案关联。访客数据和公开成绩不受影响。')}</p>`:''}
     ${password('current-pass',t('Current password','Mot de passe actuel','当前密码'))}
-    ${deleting?'':newPassword()}
+    ${deleting?'':newPassword(account.userId)}
     ${submit(title)}
   </form>`,'account-dialog');
   const form=$('form',d);
@@ -154,7 +274,7 @@ function confirmLink(person) {
     ${old?`<p>${esc(humanName(old))} · ${t('This link will be removed. Saved items stay in your account.','Ce lien sera supprimé. Vos favoris restent dans votre compte.','将解除此关联，保留账户中的收藏。')}</p>`:''}
     ${person?`<p data-recent-meet role="status">${t('Checking latest result…','Vérification du dernier résultat…','正在查看最近成绩…')}</p>`:''}
     <p>${privateLink()}</p>
-    ${prefs.personal.id&&prefs.personal.id!==person?.id&&prefs.communityKey?`<p>${t('Switching or unlinking removes your followers and their reactions.','Changer ou retirer le profil supprime vos abonnés et leurs réactions.','更换或解除关联会移除粉丝及其互动。')}</p>`:''}
+    ${prefs.personal.id&&prefs.personal.id!==person?.id&&account?.userId?`<p>${t('Switching or unlinking removes your followers and their reactions.','Changer ou retirer le profil supprime vos abonnés et leurs réactions.','更换或解除关联会移除粉丝及其互动。')}</p>`:''}
     <div class="button-line"><button class="btn primary" data-confirm>${title}</button>
       <button class="btn secondary" data-close>${t('Cancel','Annuler','取消')}</button></div>
   </div>`,'account-dialog');
@@ -173,7 +293,7 @@ function confirmLink(person) {
   $('[data-confirm]',d).onclick=async e=>{
     const btn=e.currentTarget;
     btn.disabled=true;
-    if(prefs.personal.id&&prefs.personal.id!==person?.id&&prefs.communityKey){
+    if(prefs.personal.id&&prefs.personal.id!==person?.id&&account?.userId){
       try{await disconnect('private')}catch{toast(problem('community'));btn.disabled=false;return}
     }
     if(await update({personal:{...prefs.personal,id:person?.id||''}})){
@@ -229,6 +349,7 @@ export function bindSkaterChoice(root,signal,person,path,all){
 }
 export function accountView(root, {params}, signal) {
   const requested=params.get('skater'), candidate=byId.get(requested);
+  if(client&&(!account||reset))return emailView(root,signal,candidate,reset?'reset':params.get('signup')==='1'?'signup':'login');
   if(!account)return signedOut(root,signal,candidate,params.get('signup')==='1');
   const linked=byId.get(prefs.personal.id);
   root.innerHTML=`<div class="wrap page account-settings stack-lg">
@@ -249,13 +370,13 @@ export function accountView(root, {params}, signal) {
       <label class="account-toggle"><input type="checkbox" ${prefs.remember?'checked':''}>
         <span>${t('Remember recent searches','Mémoriser les recherches récentes','保留最近搜索')}
         <small>${t('Turning this off clears this account’s search list. Your browser may still keep visited pages.','La désactivation efface la liste du compte. Le navigateur peut garder les pages visitées.','关闭后将清空此账户的搜索记录。浏览器仍可能保留访问历史。')}</small></span></label>
-      <div class="account-note">${icon('shield-check',19)}<small>${note()} ${t('Guest data stays separate.','Les données invité restent séparées.','访客数据单独保留。')}</small></div>
-      <div class="account-actions"><button class="text-link" data-change>${change()}</button><button class="text-link" data-delete>${remove()}</button></div>
+      <div class="account-note">${icon('shield-check',19)}<small>${account.userId?cloudNote():note()} ${t('Guest data stays separate.','Les données invité restent séparées.','访客数据单独保留。')}</small></div>
+      <div class="account-actions"><button class="text-link" data-change>${change()}</button>${account.userId?'':`<button class="text-link" data-delete>${remove()}</button>`}</div>
     </section>
   </div>`;
-  $('[data-signout]',root).onclick=async ()=>{await account.flush();leave();};
+  $('[data-signout]',root).onclick=logout;
   $('[data-change]',root).onclick=()=>credentials(false);
-  $('[data-delete]',root).onclick=()=>credentials(true);
+  if(!account.userId)$('[data-delete]',root).onclick=()=>credentials(true);
   const checkbox=$('.account-toggle input',root);
   checkbox.onchange=async ()=>{
     checkbox.disabled=true;

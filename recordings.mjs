@@ -144,7 +144,7 @@ async function scanForm(m, r, signal) {
     const [job, reply] = await Promise.all([request('/api/status'), request('/api/event?event=' + enc(m.id))]);
     if (signal.aborted || !body.isConnected) return;
     if (job.state === 'running') {
-      body.innerHTML = `<h3>${esc(job.event_name)}</h3><p>${esc(jobText(job))}</p><p>${t('One recording at a time. Keep the local service running.', 'Une vidéo à la fois. Gardez le service local ouvert.', '每次处理一个视频，请保持本地服务运行。')}</p><a class="btn secondary" href="${esc(meetLink(job.event_id, true))}">${t('View competition', 'Voir la compétition', '查看赛事')}</a>`;
+      body.innerHTML = `<h3>${esc(job.event_name)}</h3><p>${esc(jobText(job))}</p><p>${t('One recording at a time. You can leave this page.', 'Une vidéo à la fois. Gardez le service local ouvert.', '每次处理一个视频，请保持本地服务运行。')}</p><a class="btn secondary" href="${esc(meetLink(job.event_id, true))}">${t('View competition', 'Voir la compétition', '查看赛事')}</a>`;
       return;
     }
     const event = reply.event,

@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="today.css?v=home-banner4">
   <link rel="stylesheet" href="personal.css?v=2">
   <link rel="stylesheet" href="avatar.css?v=1">
-  <link rel="stylesheet" href="account.css?v=phase4a">
+  <link rel="stylesheet" href="account.css?v=cloud1">
   <link rel="stylesheet" href="explore.css?v=podium1">
   <link rel="stylesheet" href="community.css?v=following3">
   <link rel="stylesheet" href="feed.css?v=opponents1">
@@ -30,10 +30,10 @@
       "./icons.mjs":"./icons.mjs?v=avatar1",
       "./personal.mjs":"./personal.mjs?v=avatar1",
       "./account.mjs":"./account.mjs?v=opponents1",
-      "./vault.mjs":"./vault.mjs?v=phase4a",
-      "./race-video.mjs":"./race-video.mjs?v=phase4a",
+      "./vault.mjs":"./vault.mjs?v=cloud1",
+      "./race-video.mjs":"./race-video.mjs?v=cloud1",
       "./explore.mjs":"./explore.mjs?v=podium1",
-      "./explore-model.mjs":"./explore-model.mjs?v=phase4a",
+      "./explore-model.mjs":"./explore-model.mjs?v=cloud1",
       "./results.mjs?v=phase1b":"./results.mjs?v=racing1",
       "./meet-actions.mjs?v=phase1b":"./meet-actions.mjs?v=meet-links2",
       "./finish.mjs":"./finish.mjs?v=watch2",
@@ -44,8 +44,8 @@
       "./race-day-model.mjs":"./race-day-model.mjs?v=racing1",
       "./race-day-model.mjs?v=phase1b":"./race-day-model.mjs?v=racing1",
       "./ui.mjs":"./ui.mjs?v=avatar2",
-      "./day-store.mjs":"./day-store.mjs?v=phase4a",
-      "./navigation.mjs":"./navigation.mjs?v=phase4a",
+      "./day-store.mjs":"./day-store.mjs?v=cloud1",
+      "./navigation.mjs":"./navigation.mjs?v=cloud1",
       "./saved.mjs":"./saved.mjs?v=racing1",
       "./profiles.mjs":"./profiles.mjs?v=racing1",
       "./profiles.mjs?v=activity1":"./profiles.mjs?v=racing1",
@@ -54,12 +54,12 @@
       "./community-model.mjs":"./community-model.mjs?v=opponents1",
       "./community.mjs":"./community.mjs?v=avatar1",
       "./discovery.mjs?v=typing1":"./discovery.mjs?v=racing1",
-      "./shell.mjs?v=phase4a":"./shell.mjs?v=pace-note1",
+      "./shell.mjs?v=cloud1":"./shell.mjs?v=pace-note1",
       "./home.mjs?v=activity1":"./home.mjs?v=opponents1"
     }}
   </script>
   <link rel="modulepreload" href="shell.mjs?v=pace-note1">
-  <link rel="modulepreload" href="athlete-app.mjs?v=phase4a">
+  <link rel="modulepreload" href="athlete-app.mjs?v=cloud1">
 </head>
 <body>
   <a class="skip" href="#main-content">Skip to content</a>
@@ -75,7 +75,7 @@
   <div class="toast" id="toast" role="status" hidden></div>
   <script type="module">
     // Keep a way back even when the application module itself cannot be fetched.
-    import('./athlete-app.mjs?v=phase4a').catch(()=>{
+    import('./athlete-app.mjs?v=cloud1').catch(()=>{
       const status=document.getElementById('boot-notice');
       let lang='en';
       try{lang=JSON.parse(localStorage.getItem('skaterway.device.1'))?.language||'en'}catch{}

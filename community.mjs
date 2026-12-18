@@ -1,3 +1,4 @@
+import {client} from './auth.mjs';
 import {$,$$,account,prefs,persist,t,esc,text,byId,humanName,icon,profileLink,raceLink,meetLink,formatTime,shortDate,future,refresh,toast,empty,dialog,range} from './ui.mjs';
 import {searchIndex} from './universal.mjs?v=activity1';
 import {updates,reminders} from './community-model.mjs';
@@ -9,16 +10,16 @@ const alerts=()=>t('Notifications','Notifications','通知');
 const privacy=()=>t('Privacy','Confidentialité','隐私');
 const like=()=>t('Like','J’aime','点赞');
 const cheer=()=>t('Celebrate','Bravo','庆祝');
-const unavailable=()=>t('Could not reach the LAN community. Try again.','Communauté locale indisponible. Réessayez.','无法连接局域网社区，请重试。');
+const unavailable=()=>t('Could not reach Skaterway. Try again.','Communauté indisponible. Réessayez.','无法连接社区，请重试。');
 const label=id=>esc(humanName(byId.get(id))||t('Unavailable skater','Profil indisponible','档案不可用'));
 const athlete=id=>byId.has(id)?`<a class="text-link" href="${esc(profileLink(id))}">${label(id)}</a>`:label(id);
 const privateIds=()=>Object.keys(prefs.follows||{});
 const note=msg=>`<p class="muted">${msg}</p>`;
 const button=(action,title,id='')=>`<button type="button" class="btn secondary" data-social="${action}" data-id="${esc(id)}">${title}</button>`;
 const line=(content,actions='')=>`<div class="co-line"><div>${content}</div>${actions}</div>`;
-const signIn=()=>`<a class="text-link" href="#/account">${t('Sign in for LAN connections','Connectez-vous pour les relations locales','登录以使用局域网联系功能')}</a>`;
+const signIn=()=>`<a class="text-link" href="#/account">${t('Sign in for connections','Connectez-vous pour les relations','登录以使用联系功能')}</a>`;
 const blank=()=>({following:[],followers:[],sent:[],received:[]});
-const social=()=>account&&prefs.communityKey;
+const social=()=>account?.userId;
 async function save(key,value){
   const state=prefs,old=state[key];
   state[key]=value;
@@ -26,33 +27,15 @@ async function save(key,value){
   state[key]=old;
   return false;
 }
-export const communityOrigin='';
-async function api(){throw Error('community')}
-let joining;
-function join(){
-  // Overlapping first edits and invites must share one encrypted member key.
-  return joining??=joinMember().finally(()=>{joining=null});
+async function api(action,fields={}){
+  const user=social();
+  if(!client||(!user&&action!=='avatars'))throw Error('community');
+  const {data,error}=await client.rpc('skaterway_community',{payload:{...fields,user,action}})
+    .abortSignal(AbortSignal.timeout(12000));
+  if(user!==social()||error||!data)throw Error(error?.message==='invalid'?'invalid':'community');
+  return data;
 }
-async function joinMember(){
-  if(!account)throw Error('community');
-  if(!social()){
-    const session=account;
-    const key=Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');
-    await api('join',{},key);
-    if(session!==account||!await save('communityKey',key)){
-      await api('delete',{},key);
-      throw Error('community');
-    }
-    return;
-  }
-  return api('join');
-}
-export async function avatarState(change){
-  if(!change)return api('avatars',{},social()||'');
-  if(!account)throw Error('community');
-  if(joining||!social())await join();
-  return api('avatar',change);
-}
+export const avatarState=change=>change?api('avatar',change):api('avatars');
 export async function disconnect(action){
   if(social())await api(action);
 }
@@ -161,13 +144,14 @@ async function inbox(s){
     if(s.received.length){
       try{
         const needed=new Set(s.received.map(x=>x.race));
-        for(const {race,meet} of (await searchIndex()).races){
+        for(const {race,meet,entries} of (await searchIndex()).races){
           const key=meet.id+'/'+race.id;
-          if(needed.has(key))descriptions.set(key,text(race.distance+' m',meet.name));
+          if(needed.has(key)&&entries.some(e=>e.skater.person.id===s.sharing))descriptions.set(key,text(race.distance+' m',meet.name));
         }
       }catch{}
     }
     for(const x of s.received){
+      if(!descriptions.has(x.race))continue;
       const [event_id,race_id]=x.race.split('/');
       items.push({key:[x.fan,x.race,x.kind,x.created].join('/'),title:x.kind==='like'?t('Liked a result','Résultat apprécié','赞了成绩'):t('Celebrated a result','Bravo pour ce résultat','庆祝了成绩'),detail:text(descriptions.get(x.race),x.fan),href:raceLink({event_id,race_id},s.sharing)});
     }
@@ -218,13 +202,13 @@ function connections(s){
   const club=[person?.club,...(person?.clubs||[])].find(c=>c?.length>3);
   const team=club?`<a class="text-link" href="#/skaters?club=${encodeURIComponent('c:'+club)}">${icon('users',18)}${esc(text(t('Browse','Parcourir','查看'),club))}</a>`:'';
   return `<div class="button-line"><a class="btn primary" href="#/skaters">${t('Find a skater','Trouver un patineur','查找运动员')}</a>${team}</div>
-    ${account?invitation():signIn()}
+    ${social()?invitation():signIn()}
     <h2>${t('Private follows','Abonnements privés','私密关注')}</h2>
     ${list||note(t('Select Follow on a public profile. Saved bookmarks stay separate.','Sélectionnez Suivre sur un profil. Les favoris restent séparés.','在档案中点击关注。收藏与关注分开保存。'))}
-    ${members?`<h2>${contacts()} · LAN</h2>${members}`:''}`;
+    ${members?`<h2>${contacts()}</h2>${members}`:''}`;
 }
 function followerList(s){
-  if(!account)return signIn();
+  if(!social())return signIn();
   const pending=s.followers.filter(f=>!f.approved),approved=s.followers.filter(f=>f.approved);
   return `<div class="button-line">${button('retry',t('Refresh','Actualiser','刷新'))}<a class="text-link" href="#/connections?tab=privacy">${t('Manage invitations','Gérer les invitations','管理邀请')}${icon('arrow-right',16)}</a></div>
     ${pending.length?`<h2>${t('Requests','Demandes','关注申请')}</h2>${note(t('Check the member ID with your friend before approving.','Vérifiez l’identifiant avec votre ami avant d’accepter.','请先向好友核对编号。'))}
@@ -235,7 +219,7 @@ function followerList(s){
 }
 function controls(s){
   const id=prefs.personal?.id;
-  const sharing=account?`<h2>${t('Share with followers','Partager avec les abonnés','向粉丝分享')}</h2>
+  const sharing=social()?`<h2>${t('Share with followers','Partager avec les abonnés','向粉丝分享')}</h2>
     ${note(t('An invitation shares your selected public results with approved members. Your login stays private. A selection is not proof of identity.','Une invitation partage les résultats choisis avec les membres approuvés. Votre identifiant reste privé. Le choix ne prouve pas votre identité.','批准关注后对方可见所选公开成绩。登录名不会公开，所选档案不代表身份认证。'))}
     ${s.sharing?line(athlete(s.sharing),button('private',t('Stop sharing','Arrêter le partage','停止分享'))):note(t('Sharing is off','Partage désactivé','未开启分享'))}
     ${byId.has(id)?button('invite',text(t('Invite for','Inviter pour','邀请关注'),humanName(byId.get(id)))):`<a class="text-link" href="#/account">${t('Link a skater first','Associer un patineur','先关联选手')}</a>`}`:signIn();
@@ -269,7 +253,6 @@ export async function connectionsView(root,{params},signal){
       if(action==='unfollow')await follow(btn.dataset.id);
       else if(action==='read')await read(items.map(i=>i.key));
       else if(action!=='retry'){
-        if(action==='request'||action==='invite'){await join();if(signal.aborted)return}
         if(action==='private'&&!confirm(t('Remove all followers, requests and their reactions?','Retirer tous les abonnés, demandes et réactions ?','移除所有粉丝、申请及相关互动？')))return;
         const next=await api(action,{other:btn.dataset.id||'',...fields});
         if(signal.aborted)return;

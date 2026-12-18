@@ -1,7 +1,7 @@
 import { searchField, bindSearch, resultsView } from './universal.mjs?v=activity1';
 import { connectionsView,updateBell } from './community.mjs';
 import { personalView } from './personal.mjs';
-import { accountView } from './account.mjs';
+import { accountView } from './account.mjs?v=cloud1';
 import { account } from './ui.mjs';
 import { loadAvatars } from './avatar.mjs';
 let syncSearch;
@@ -123,7 +123,7 @@ function shell() {
     render(true);
   };
   $('#site-footer').innerHTML = `<div class="wrap footer-line">
-      <span>Skaterway <span aria-hidden="true">·</span> ${t('Local preview', 'Aperçu local', '本地预览')}</span>
+      <span>Skaterway <span aria-hidden="true">·</span> ${t('Canada', 'Canada', '加拿大')}</span>
       <div><button type="button" data-pace>${t('Pace calculator', 'Calculateur d’allure', '配速计算')}</button>
       <button type="button" data-coverage>${t('Data sources', 'Sources', '数据来源')}</button></div></div>`;
 }
@@ -278,7 +278,7 @@ function activate() {
     if (account && (e.key === account.id || e.key === null)) location.reload();
   });
   const checkAlerts=()=>{
-    if(account&&prefs.communityKey&&!document.hidden&&controller)updateBell(controller.signal);
+    if(account?.userId&&!document.hidden&&controller)updateBell(controller.signal);
   };
   document.addEventListener('visibilitychange',checkAlerts);
   setInterval(checkAlerts,60000);
