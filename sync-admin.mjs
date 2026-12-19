@@ -294,7 +294,12 @@ function health(device,revision,offline) {
     </dl>
     <div class="sy-diagnostics" ${s.lag>=0||s.coverage||s.sources_failed>0||s.history||Number.isFinite(s.db_mb)?'':'hidden'}>
       ${s.lag>=0?`<p>${icon('timer',17)}<span>${t('Latest result from detection to publication','Dernier résultat, de la détection à la publication','最新成绩从发现到发布')} · <strong>${lag}</strong></span></p>`:''}
-      ${s.coverage?`<p>${icon('globe',17)}<span>${esc(s.coverage)}</span></p>`:''}
+      ${s.recent?.length?`<details class="sy-readings"><summary>${t('Recent meets and start lists','Compétitions et listes de départ','近期赛事和出发名单')}</summary>
+        ${s.recent.slice(0,6).map(m=>`<div class="sy-item"><div class="grow"><strong>${esc(m.name)}</strong>
+        <small>${esc([m.day,m.region,m.track].filter(Boolean).join(' · '))}</small>
+        <small>${n(m.starts)} ${t('start lists','listes de départ','出发名单')} · ${n(m.races)} ${t('results','résultats','成绩')} · ${n(m.videos)} ${t('videos','vidéos','视频')}</small></div></div>`).join('')}</details>`:''}
+      ${s.coverage?`<p>${icon('globe',17)}<span>${t('Meets with results / listed','Avec résultats / inscrites','有成绩的赛事 / 已列出')} · ${esc(s.coverage)}</span></p>`:''}
+      ${Array.isArray(s.issues)?s.issues.map(v=>`<p class="sy-danger">${esc(v)}</p>`).join(''):''}
       ${s.sources_failed>0?`<p class="sy-danger">${icon('triangle-alert',17)}<span>${t('Sources to check','Sources à vérifier','待检查的来源')} · ${n(s.sources_failed)}</span></p>`:''}
       ${s.history?`<p>${icon('archive',17)}<span>${esc(s.history)}</span></p>`:''}
       ${Number.isFinite(s.db_mb)?`<p>${icon('layers-3',17)}<span>${t('Database usage','Base de données','数据库用量')} · ${n(s.db_mb)} MB</span></p>`:''}
@@ -518,8 +523,12 @@ function initSchedule(slot,send) {
 function replaceIfChanged(el,html){
   if(el._syHtml===html)return;
   const focused=el.contains(document.activeElement) ? document.activeElement : null;
+  const wasOpen=el.querySelector('.sy-readings')?.open;
+  const readingFocused=focused?.matches('.sy-readings summary');
   el.innerHTML=html;
   el._syHtml=html;
+  if(wasOpen)el.querySelector('.sy-readings')?.setAttribute('open','');
+  if(readingFocused)el.querySelector('.sy-readings summary')?.focus({preventScroll:true});
   if(focused){
     const match=$$('button',el).find(btn=>focused.dataset.viewPc?btn.dataset.viewPc===focused.dataset.viewPc:
       focused.dataset.group?btn.dataset.group===focused.dataset.group:

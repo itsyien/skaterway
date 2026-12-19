@@ -43,6 +43,9 @@
 .sy-report dt,.sy-admin .sy-diagnostics p,.sy-admin .sy-muted{font-size:14px;color:var(--muted)}
 .sy-diagnostics{display:grid;gap:9px;border-top:1px solid var(--line);padding-top:15px}
 .sy-diagnostics:empty{display:none}
+.sy-readings summary{font-weight:650;cursor:pointer;min-height:36px;display:list-item;line-height:1.5}
+.sy-readings .sy-item{padding-block:9px;overflow-wrap:anywhere}
+.sy-diagnostics p{overflow-wrap:anywhere}
 .sy-admin .sy-diagnostics .sy-danger{color:#874119}
 .sy-diagnostics p{align-items:flex-start}
 .sy-diagnostics svg{margin-top:2px}
