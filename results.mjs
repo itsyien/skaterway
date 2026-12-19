@@ -1,3 +1,5 @@
+import {raceTitle as syncedTitle} from './ui.mjs';
+import {syncStrip,wireSuggestions,jumpLink} from './sync-race.mjs';
 import {meetActions} from './meet-actions.mjs?v=phase1b';
 import {
   $,
@@ -243,14 +245,15 @@ export async function raceView(root, { path, params }, signal) {
             ? humanName(selected)
             : t('Competition results', 'Résultats de la compétition', '赛事成绩');
   const date = raceDateText({ ...r, event_date: m.date, event_end_date: m.end_date });
-  root.innerHTML = `<article class="wrap page race-detail">
+  root.innerHTML = `<article class="wrap page race-detail${m.rev?' sw-live-race':''}">
     ${back(backText, fallback)}
     <div class="race-heading"><div class="grow">
       <a class="kicker venue-link" href="${esc(meetLink(m.id, true))}">${esc(m.name)}${icon('chevron-right', 17)}</a>
       <h1 tabindex="-1">${esc(title)}</h1><div class="race-context">${context}</div>
-      ${lt?'':`<details class="code-detail"><summary>${t('Race code','Code de course','场次代码')}</summary>${esc(r.label)}</details>`}
+      ${lt?'':m.rev?'<span class="sw-code">'+esc(syncedTitle(r.label))+'</span>':`<details class="code-detail"><summary>${t('Race code','Code de course','场次代码')}</summary>${esc(r.label)}</details>`}
       <div class="metadata"><span>${icon('map-pin', 16)} ${esc(text(m.location, m.province, disc(m.discipline)))}</span><span>${icon('calendar-days', 16)}${esc(date)}</span></div>
     </div>${raceShortcuts(r, m.id)}</div>
+    ${syncStrip(m,r)}
     <div class="race-content stack-lg">
       <div class="stack-lg">
         <section class="panel">
@@ -265,7 +268,7 @@ export async function raceView(root, { path, params }, signal) {
         <summary>${t('More race details','Plus de détails sur la course','更多比赛详情')}${icon('chevron-down',19)}</summary>
         <div class="stack-lg inset">
         ${finishPanel(r.entries, selected)}
-        ${recording(m, r)}
+        ${m.rev&&!r.replay?'':recording(m, r)}
         ${
           others.length
             ? `<section class="panel">
@@ -280,7 +283,7 @@ export async function raceView(root, { path, params }, signal) {
           <a class="more-link" href="${esc(meetLink(m.id, true))}">${t('All results', 'Tous les résultats', '全部成绩')} ${icon('arrow-right', 16)}</a></section>`
             : ''
         }
-        <button class="plain-action" data-pace="${r.distance}" data-track="${parseFloat(r.track) || 111.12}">${icon('calculator', 19)}${t('Pace calculator', 'Calculateur d’allure', '配速计算')}${icon('chevron-right', 16)}</button>
+        <button class="plain-action" data-pace="${esc(r.distance)}" data-track="${parseFloat(r.track) || 111.12}">${icon('calculator', 19)}${t('Pace calculator', 'Calculateur d’allure', '配速计算')}${icon('chevron-right', 16)}</button>
         </div>
       </details>
     </div>
@@ -288,6 +291,7 @@ export async function raceView(root, { path, params }, signal) {
   jumps(root);
   mountSplits($('#lap-section', root), r, chosen);
   wireRecording(root, m, r, signal);
+  wireSuggestions(root,m,r,signal).catch(()=>{});
 }
 export function uniqueOptions(vals, label, chosen, format = (v) => v) {
   return (
@@ -448,7 +452,7 @@ export async function eventView(root, { path, params }, signal) {
   const races = [...m.races].sort(raceOrder);
   let mode = params.get('view') === 'videos' ? 'videos' : 'all';
   const lt = m.discipline === 'LT',
-    videoTotal = races.filter((r) => replayClip(r.replay)).length;
+    videoTotal = races.filter((r) => r.marker||replayClip(r.replay)).length;
   document.title = m.name + ' · Skaterway';
   const parent = history.state?.parent || '';
   root.innerHTML = `<article class="wrap page event-detail">
@@ -460,8 +464,9 @@ export async function eventView(root, { path, params }, signal) {
       <span>${icon('map-pin', 16)} ${esc(text(m.location, m.province))}</span>
       <span>${icon('calendar-days', 16)}${esc(range(m.date, m.end_date))}</span>
       ${external(m.index_source || m.source, t('Organizer', 'Organisateur', '主办方'))}
-      ${!lt ? scanButton() : ''}</div>
+      ${!lt&&!m.rev ? scanButton() : ''}</div>
     ${meetActions({event:m,view:'review'})}
+    ${syncStrip(m)}
     <div data-job></div>
     ${m.coverage !== 'complete' ? `<p class="source-note">${icon('info', 16)}${t('This archive may be missing races. Check the organizer for the full results.', 'Certaines courses peuvent manquer. Consultez les résultats de l’organisateur.', '归档可能缺少部分场次。请向主办方查询完整成绩。')}</p>` : ''}
     <div class="tabs view-tabs">
@@ -475,7 +480,7 @@ export async function eventView(root, { path, params }, signal) {
       .map((r) => ({
         r,
         matched:
-          query.eligible(r) && (mode === 'all' || replayClip(r.replay))
+          query.eligible(r) && (mode === 'all' || r.marker || replayClip(r.replay))
             ? r.entries.filter((p) => query.match(r, p))
             : [],
       }))
@@ -503,7 +508,7 @@ export async function eventView(root, { path, params }, signal) {
         <small>${esc(text(shortDate(r.date), r.program ? t('Program ', 'Programme ', '赛程 ') + r.program : '', subtitle))}</small></span>
         <span class="counter">${icon('users', 14)}${r.entries.length}</span>${icon('chevron-right', 16)}</a>
         ${
-          replayClip(r.replay)
+          r.marker ? jumpLink(r) : replayClip(r.replay)
             ? `<a class="video-shortcut" href="${esc(archivedLink(m, r, selected, { watch: 1 }))}" data-focus="movie-${esc(r.id)}">
           ${icon('circle-play', 19)}<span>${r.replay.verification === 'screen' ? t('Watch', 'Voir', '播放') : t('Unverified video', 'Vidéo non vérifiée', '未核实视频')}</span></a>`
             : ''
@@ -511,7 +516,7 @@ export async function eventView(root, { path, params }, signal) {
       </div>`;
           })
           .join('')}</div>`
-      : noRaces();
+      : m.rev&&!races.length?empty(t('Awaiting results','En attente des résultats','等待成绩'),t('Check the organizer for the latest publication.','Consultez la dernière publication de l’organisateur.','请查看主办方的最新公告。')):noRaces();
   });
   for (const btn of $$('[data-view]', root))
     btn.onclick = () => {

@@ -137,7 +137,7 @@ export function homeView(root, info, signal) {
 export function competitionsView(root, { params }, signal) {
   const past = params.get('view') === 'results';
   const view = past ? 'results' : 'upcoming';
-  const data = past ? archive : future().map(m=>({...m,discipline:'ST'}));
+  const data = past ? archive : future().map(m=>({...m,discipline:m.discipline||'ST'}));
   const refreshLabel = t('Refresh calendar', 'Actualiser le calendrier', '更新日历');
   const title = past ? t('Results','Résultats','成绩') : t('Upcoming Competitions','Compétitions à venir','即将举行的赛事');
   const param = (key) => params.get(key) || '';
@@ -570,7 +570,7 @@ export function meetView(root, { path }) {
     Object.values(m.fieldSources || {}).some((v) => v.stale);
   root.innerHTML = `<article class="wrap page meet-page${dayFirst ? ' day-first' : ''}">
     ${back(parent.startsWith('#/day/') ? strRaceDay() : parent.startsWith('#/event/') ? t('Results','Résultats','成绩') : parent.startsWith('#/search') ? t('Search results', 'Résultats de recherche', '搜索结果') : parent.startsWith('#/saved') ? t('Saved', 'Favoris', '收藏') : parent === '#/' ? t('Home', 'Accueil', '主页') : strMeet(), '#/competitions')}
-    <div class="heading-line"><div class="grow"><div class="kicker">${esc(text(disc('ST'), levelName(m.level)))}</div>
+    <div class="heading-line"><div class="grow"><div class="kicker">${esc(text(disc(m.discipline||'ST'), levelName(m.level)))}</div>
     <h1 tabindex="-1">${esc(m.name)}</h1></div>${saveControl('meets', 'meet:' + m.id)}</div>
     <div class="metadata"><span>${icon('calendar-days', 17)}${esc(range(m.date, m.end))}</span><span>${icon('map-pin', 17)}${esc(text(m.place, m.province))}</span>
 </div>

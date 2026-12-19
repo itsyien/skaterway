@@ -34,7 +34,9 @@ function save(list) {
   try { localStorage.setItem(recentKey,JSON.stringify(list)); } catch {}
 }
 
-let pending;
+import {generation as liveVersion,cachedRaces} from './sync-feed.mjs';
+const savedRaceCount=archive.reduce((n,m)=>n+m.race_count,0);
+let pending,built=-1;
 async function load() {
   const hash=catalogue.search_sha256;
   if(!/^[a-z0-9-]+$/.test(catalogue.generation)||!/^[a-f0-9]{64}$/.test(hash)) throw Error('Missing search index');
@@ -46,11 +48,12 @@ async function load() {
     throw Error('Invalid search index');
   const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
   const {generation,rows}=await new Response(stream).json();
-  if(generation!==catalogue.generation || rows.length!==archive.reduce((n,m)=>n+m.race_count,0))
+  if(generation!==catalogue.generation || rows.length!==savedRaceCount)
     throw Error('Old search index');
-  return buildIndex(people,future(),archive,rows,catalogue.activity);
+  return buildIndex(people,future(),archive,cachedRaces(rows),catalogue.activity);
 }
 export function searchIndex(){
+  if(built!==liveVersion){pending=null;facts=null;built=liveVersion}
   return pending??=load().catch(error=>{pending=null;throw error;});
 }
 let facts;

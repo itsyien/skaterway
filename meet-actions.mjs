@@ -3,7 +3,7 @@ import {relatedMeet, meetBoard, boardArchive} from './race-day-model.mjs?v=phase
 
 export function meetActions({plan,event,board,view}) {
   board ||= meetBoard(plan,event,Object.values(prefs.days));
-  event ||= boardArchive(board,archive) || relatedMeet(plan,archive);
+  event ||= (plan?.liveEvent && archive.find(m=>m.id===plan.liveEvent)) || boardArchive(board,archive) || relatedMeet(plan,archive);
   plan ||= byMeet.get(board?.meetId) || relatedMeet(event,[...byMeet.values()]);
   board ||= meetBoard(plan,event,Object.values(prefs.days));
   const actions=[];

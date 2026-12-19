@@ -237,6 +237,7 @@ export function wireRecording(root, m, r, signal) {
     try {
       const job = await request('/api/status');
       if (signal.aborted) return;
+      if(job?.managed){if(scan)scan.hidden=true;return;}
       if (job.event_id !== m.id || job.state === 'idle' || (r && job.race_id && String(r.id) !== job.race_id)) {
         if (hadJob) slot.replaceChildren();
         return;

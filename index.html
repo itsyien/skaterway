@@ -7,7 +7,7 @@
   <meta name="color-scheme" content="light">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Skaterway</title>
-  <meta name="description" content="Find Canadian short track competitions, follow your races and explore results, splits and indexed video.">
+  <meta name="description" content="Find Canadian short track and long track competitions, follow your races and explore results, splits and indexed video.">
   <link rel="icon" href="oval.svg" type="image/svg+xml">
   <link rel="preload" href="assets/dm-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/barlow-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -20,6 +20,8 @@
   <link rel="stylesheet" href="personal.css?v=2">
   <link rel="stylesheet" href="avatar.css?v=1">
   <link rel="stylesheet" href="account.css?v=mail1">
+  <link rel="stylesheet" href="sync-admin.css?v=sync1">
+  <link rel="stylesheet" href="sync-race.css?v=sync1">
   <link rel="stylesheet" href="explore.css?v=podium1">
   <link rel="stylesheet" href="community.css?v=following3">
   <link rel="stylesheet" href="feed.css?v=opponents1">
@@ -29,13 +31,15 @@
       "./avatar.mjs":"./avatar.mjs?v=2",
       "./icons.mjs":"./icons.mjs?v=avatar1",
       "./personal.mjs":"./personal.mjs?v=avatar1",
-      "./auth-config.mjs":"./auth-config.mjs?v=smtp1", "./account.mjs":"./account.mjs?v=mail1",
+      "./auth-config.mjs":"./auth-config.mjs?v=smtp1", "./account.mjs":"./account.mjs?v=sync1",
+      "./account.mjs?v=mail1":"./account.mjs?v=sync1",
       "./vault.mjs":"./vault.mjs?v=cloud1",
       "./race-video.mjs":"./race-video.mjs?v=cloud1",
+      "./recordings.mjs":"./recordings.mjs?v=sync1",
       "./explore.mjs":"./explore.mjs?v=podium1",
       "./explore-model.mjs":"./explore-model.mjs?v=cloud1",
-      "./results.mjs?v=phase1b":"./results.mjs?v=mail1",
-      "./meet-actions.mjs?v=phase1b":"./meet-actions.mjs?v=meet-links2",
+      "./results.mjs?v=phase1b":"./results.mjs?v=sync1",
+      "./meet-actions.mjs?v=phase1b":"./meet-actions.mjs?v=sync1",
       "./finish.mjs":"./finish.mjs?v=mail1",
       "./tools.mjs":"./tools.mjs?v=pace1",
       "./race-model.mjs":"./race-model.mjs?v=pace1",
@@ -43,17 +47,17 @@
       "./rink.mjs?v=phase1b":"./rink.mjs?v=racing1",
       "./race-day-model.mjs":"./race-day-model.mjs?v=racing1",
       "./race-day-model.mjs?v=phase1b":"./race-day-model.mjs?v=racing1",
-      "./ui.mjs":"./ui.mjs?v=mail1",
+      "./ui.mjs":"./ui.mjs?v=sync1",
       "./day-store.mjs":"./day-store.mjs?v=cloud1",
       "./navigation.mjs":"./navigation.mjs?v=cloud1",
       "./saved.mjs":"./saved.mjs?v=mail1",
       "./profiles.mjs":"./profiles.mjs?v=racing1",
       "./profiles.mjs?v=activity1":"./profiles.mjs?v=racing1",
-      "./universal.mjs?v=activity1":"./universal.mjs?v=avatar2",
+      "./universal.mjs?v=activity1":"./universal.mjs?v=sync1",
       "./feed.mjs":"./feed.mjs?v=opponents1",
       "./community-model.mjs":"./community-model.mjs?v=opponents1",
       "./community.mjs":"./community.mjs?v=mail1",
-      "./discovery.mjs?v=typing1":"./discovery.mjs?v=racing1",
+      "./discovery.mjs?v=typing1":"./discovery.mjs?v=sync1",
       "./shell.mjs?v=cloud1":"./shell.mjs?v=mail1",
       "./home.mjs?v=activity1":"./home.mjs?v=opponents1"
     }}

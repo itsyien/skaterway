@@ -328,5 +328,13 @@ async function read(path, id, field) {
   }
   return cache.get(key);
 }
-export const loadProfile = (id) => read('', id, 'results');
-export const loadEvent = (id) => read('events/', id, 'races');
+import {connectFeed,eventData,profileData} from './sync-feed.mjs';
+connectFeed({archive,people,byId,byMeet,snapshot,refresh,route});
+export async function loadProfile(id){
+  const base=catalogue.files?.[id+'.json']?await read('',id,'results').catch(()=>null):null;
+  return profileData(id,base);
+}
+export async function loadEvent(id){
+  const base=catalogue.files?.['events/'+id+'.json']?await read('events/',id,'races').catch(()=>null):null;
+  return eventData(id,base);
+}

@@ -10,6 +10,13 @@ import { openAccount } from './vault.mjs';
 
 import {client,callback,recovering,checked,signOut,cloudSession} from './auth.mjs';
 
+if (!callback && !location.hash && new URLSearchParams(location.search).get('sync-admin') === '1') {
+  const entry = new URL(location.href);
+  entry.searchParams.delete('sync-admin');
+  entry.hash = '/account?sync=1';
+  history.replaceState(history.state, '', entry);
+}
+
 let reset=false, issue='', active=false;
 if(client){
   try{
@@ -41,11 +48,13 @@ const sendReset=()=>t('Send reset link','Envoyer le lien de réinitialisation','
 const back=()=>t('Back to sign in','Retour à la connexion','返回登录');
 function emailView(root,signal,candidate,mode='login',value=''){
   const signup=mode==='signup', recover=mode==='recover', fresh=mode==='reset', login=mode==='login';
+  const syncLogin=login&&new URLSearchParams(location.hash.split('?')[1]).get('sync')==='1';
   const title=signup?create():recover?sendReset():fresh?change():signIn();
   let hasLocal=false;
   try{hasLocal=Object.keys(localStorage).some(k=>k.startsWith('skaterway.account.1.'))}catch{}
   root.innerHTML=`<div class="wrap page account-login"><section class="panel inset stack">
-    <h1 tabindex="-1">${title}</h1>
+    <h1 tabindex="-1">${syncLogin?t('Sign in to Skaterway Sync','Connexion à Skaterway Sync','登录 Skaterway Sync'):title}</h1>
+    ${syncLogin?`<p>${t('Use the confirmed email for your owner or contributor account.','Utilisez le courriel confirmé de votre compte propriétaire ou bénévole.','请使用站长或协作者账户已验证的邮箱。')}</p>` : ''}
     ${candidate?`<p>${esc(humanName(candidate))} · ${t('Review this link after signing in.','Confirmez le lien après connexion.','登录后可确认关联。')}</p>`:''}
     <form class="stack" method="post">
       ${fresh?`<p>${esc(prefs.name)}</p>`:`<label>${t('Email','Adresse courriel','邮箱')}<input id="username" type="email" autocomplete="username" autocapitalize="none" required maxlength="254" value="${esc(value)}"></label>`}
@@ -57,10 +66,10 @@ function emailView(root,signal,candidate,mode='login',value=''){
       <button class="text-link" data-mode>${login?create():fresh?t('Sign out','Se déconnecter','退出登录'):back()}</button>
       ${login?`<button class="text-link" data-forgot>${forgot()}</button>`:''}
     </div>
-    ${login&&hasLocal?`<button class="text-link" data-local>${t('Use an existing browser account','Utiliser un compte local existant','使用已有本地账户')}</button>`:''}
+    ${login&&hasLocal&&!syncLogin?`<button class="text-link" data-local>${t('Use an existing browser account','Utiliser un compte local existant','使用已有本地账户')}</button>`:''}
     <small class="account-note">${icon('shield-check',18)}<span>${cloudNote()}</span></small>
   </section></div>`;
-  if(login)emailAlerts(root,signal,new URLSearchParams(location.hash.split('?')[1]).get('notifications')==='1');
+  if(login&&!syncLogin)emailAlerts(root,signal,new URLSearchParams(location.hash.split('?')[1]).get('notifications')==='1');
   const form=$('form',root),input=$('#username',root),alert=$('[role=alert]',form);
   const show=mode=>emailView(root,signal,candidate,mode,input?.value);
   if(!emailReady&&(signup||recover)){
@@ -87,7 +96,7 @@ function emailView(root,signal,candidate,mode='login',value=''){
       finally{resend.disabled=false}
     };
     $('[data-forgot]',root).onclick=()=>show('recover');
-    if(hasLocal)$('[data-local]',root).onclick=()=>signedOut(root,signal,candidate);
+    if(hasLocal&&!syncLogin)$('[data-local]',root).onclick=()=>signedOut(root,signal,candidate);
   }
   bindForm(form,async(current,next)=>{
     const email=input?.value.trim(),redirectTo=location.origin+'/';
@@ -423,6 +432,15 @@ export function accountView(root, {params}, signal) {
     signedOut(root,signal,candidate,params.get('signup')==='1');
     return emailAlerts(root,signal,params.get('notifications')==='1');
   }
+  if(account.userId && params.get('sync')==='1'){
+    root.innerHTML=`<div class="wrap page"><h1 tabindex="-1">Skaterway Sync</h1><p role="status">${t('Checking access…','Vérification de l’accès…','正在验证权限…')}</p></div>`;
+    import('./sync-admin.mjs').then(({syncAdmin})=>{
+      if(!signal.aborted)syncAdmin(root,signal);
+    }).catch(()=>{
+      if(!signal.aborted)root.innerHTML=`<div class="wrap page"><h1>Skaterway Sync</h1><button data-reload class="btn secondary">${t('Retry','Réessayer','重试')}</button></div>`;
+    });
+    return;
+  }
   const linked=byId.get(prefs.personal.id);
   root.innerHTML=`<div class="wrap page account-settings stack-lg">
     <div class="account-head"><div><small>${t('Signed in as','Connecté en tant que','当前账户')}</small>
@@ -447,6 +465,7 @@ export function accountView(root, {params}, signal) {
     </section>
   </div>`;
   emailAlerts(root,signal,!requested&&params.get('notifications')==='1');
+  if(account.userId)import('./sync-admin.mjs').then(({installSyncLink})=>installSyncLink(root,signal)).catch(()=>{});
   $('[data-signout]',root).onclick=logout;
   $('[data-change]',root).onclick=()=>credentials(false);
   if(!account.userId)$('[data-delete]',root).onclick=()=>credentials(true);
