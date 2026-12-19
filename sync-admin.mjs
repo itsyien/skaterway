@@ -302,6 +302,8 @@ function health(device,revision,offline) {
       ${Array.isArray(s.issues)?s.issues.map(v=>`<p class="sy-danger">${esc(v)}</p>`).join(''):''}
       ${s.sources_failed>0?`<p class="sy-danger">${icon('triangle-alert',17)}<span>${t('Sources to check','Sources à vérifier','待检查的来源')} · ${n(s.sources_failed)}</span></p>`:''}
       ${s.history?`<p>${icon('archive',17)}<span>${esc(s.history)}</span></p>`:''}
+      ${Number.isFinite(s.feed_mb)?`<p>${icon('globe',17)}<span>${t('Estimated public feed traffic · 30 days','Trafic estimé du flux public · 30 jours','公共数据流量估算 · 30 天')} · ${n(s.feed_mb)} MB</span></p>`:''}
+      ${s.feed_mb>=3500||s.db_mb>=390?`<p class="sy-danger">${t('Historical uploads are on hold. Check usage in Supabase before resuming.','Import historique suspendu. Vérifiez la consommation dans Supabase.','历史上传已暂停。请先查看 Supabase 用量。')}</p>`:''}
       ${Number.isFinite(s.db_mb)?`<p>${icon('layers-3',17)}<span>${t('Database usage','Base de données','数据库用量')} · ${n(s.db_mb)} MB</span></p>`:''}
     </div>
   </article>`;
