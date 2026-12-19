@@ -45,6 +45,7 @@ function preferences(obj) {
     reactions: group('reactions'),
     readUpdates: Array.isArray(obj.readUpdates)?obj.readUpdates:[],
     videos: group('videos'),
+    races: group('races'),
     links: group('links'),
   };
 }
@@ -238,7 +239,9 @@ export const empty = (label, explanation = '', action = '', glyph = 'search') =>
   `<div class="empty">${icon(glyph, 28)}<strong>${esc(label)}</strong>${explanation ? `<p>${esc(explanation)}</p>` : ''}${action}</div>`;
 export function saveControl(kind, id, labelOnly = false) {
   const saved = !!prefs[kind]?.[id];
-  const txt = saved ? t('Saved', 'Enregistré', '已收藏') : t('Save', 'Enregistrer', '收藏');
+  const txt = kind === 'races'
+    ? saved ? t('Unsave race', 'Retirer la course', '取消收藏比赛') : t('Save race', 'Enregistrer la course', '收藏比赛')
+    : saved ? t('Saved', 'Enregistré', '已收藏') : t('Save', 'Enregistrer', '收藏');
   return `<button type="button" class="save ${labelOnly ? 'icon-btn' : 'btn secondary'}" data-save="${kind}" data-id="${esc(id)}" aria-pressed="${saved}" title="${txt}" aria-label="${txt}">${icon(saved ? 'bookmark-check' : 'bookmark', 19)}${labelOnly ? '' : txt}</button>`;
 }
 let toastTimer;

@@ -35,3 +35,19 @@
 .auth-links {display:flex;align-items:center;justify-content:space-between;gap:8px 18px;flex-wrap:wrap}
 .account-login input[type=email]{width:100%;min-width:0;font-size:16px}
 .account-login .auth-links button{min-height:44px}
+.account-login .email-alerts {margin-top:20px}
+.email-alerts h2 {margin-bottom:12px}
+.email-alerts label {display:flex;align-items:center;justify-content:space-between;gap:16px;cursor:pointer;padding:16px 0;border-top:1px solid var(--line)}
+.email-alerts p+label {margin-top:14px}
+.email-alerts label:has(:disabled) {cursor:default}
+.email-alerts small {display:block;font-weight:450;line-height:1.5;color:var(--muted);margin-top:4px;font-size:14px}
+.email-alerts input[role=switch] {appearance:none;display:block;flex:0 0 44px;width:44px;height:26px;min-height:0;margin:0;padding:3px;border:none;border-radius:20px;background:#64748b;cursor:pointer}
+.email-alerts input[role=switch]::before {content:"";display:block;width:20px;height:20px;border-radius:50%;background:white}
+.email-alerts input[role=switch]:checked {background:var(--link)}
+.email-alerts input[role=switch]:checked::before {transform:translateX(18px)}
+.email-alerts input[role=switch]:disabled {opacity:.48;cursor:default}
+.email-alerts input[role=switch]:focus-visible {outline:3px solid var(--link);outline-offset:3px}
+.email-alerts .email-pending {background:var(--soft);padding:12px 14px;border-radius:10px;font-size:14px}
+.email-alerts [role=status] {min-height:21px;color:var(--link)}
+@media(prefers-reduced-motion:no-preference){.email-alerts input::before {transition:transform .15s ease}}
+@media(forced-colors:active){.email-alerts input[role=switch]{appearance:auto}.email-alerts input[role=switch]::before{display:none}}

@@ -60,6 +60,7 @@ function emailView(root,signal,candidate,mode='login',value=''){
     ${login&&hasLocal?`<button class="text-link" data-local>${t('Use an existing browser account','Utiliser un compte local existant','使用已有本地账户')}</button>`:''}
     <small class="account-note">${icon('shield-check',18)}<span>${cloudNote()}</span></small>
   </section></div>`;
+  if(login)emailAlerts(root,signal,new URLSearchParams(location.hash.split('?')[1]).get('notifications')==='1');
   const form=$('form',root),input=$('#username',root),alert=$('[role=alert]',form);
   const show=mode=>emailView(root,signal,candidate,mode,input?.value);
   if(!emailReady&&(signup||recover)){
@@ -356,10 +357,72 @@ export function bindSkaterChoice(root,signal,person,path,all){
     $('input',d)?.focus();
   };
 }
+function emailAlerts(root,signal,targeted){
+  const cloud=!!account?.userId;
+  const heading=t('Email notifications','Notifications par courriel','邮件通知');
+  const choices=[
+    ['saved',t('Saved races','Courses enregistrées','收藏的比赛'),
+      t('New or updated results, replays and changes to competition dates.',
+        'Résultats et vidéos ajoutés ou modifiés et changements de dates des compétitions.',
+        '成绩或回放发布、更新，以及赛事日期变更。')],
+    ['followed',t('Skaters you follow','Patineurs suivis','关注的选手'),
+      t('New results for skaters you follow.','Nouveaux résultats des patineurs que vous suivez.','关注选手有新成绩时通知我。')]
+  ];
+  const panel=document.createElement('section');
+  panel.className='panel inset email-alerts';
+  panel.setAttribute('aria-labelledby','email-title');
+  panel.innerHTML=`<h2 tabindex="-1" id="email-title">${heading}</h2>
+    ${cloud?'':`<p>${t('Sign in with email to choose which updates you receive.',
+      'Connectez-vous avec votre courriel pour choisir vos notifications.','请使用邮箱登录以选择要接收的通知。')}</p>`}
+    ${choices.map(([key,title,detail])=>`<label>
+      <span><strong id="email-${key}">${title}</strong><small id="about-${key}">${detail}</small></span>
+      <input role="switch" type="checkbox" aria-labelledby="email-${key}" aria-describedby="about-${key}"
+        data-notify="${key}" ${cloud?'':'disabled'} ${cloud&&prefs.emailAlerts?.[key]===true?'checked':''}>
+    </label>`).join('')}
+    ${emailReady?'':`<p class="email-pending">${t('Email delivery is pending. Your choices will apply when delivery starts.',
+       'L’envoi de courriels est en préparation. Vos choix prendront effet dès son activation.',
+       '邮件服务正在配置中，开通后将按你的设置发送通知。')}</p>`}
+    <small role="status" aria-live="polite"></small>`;
+  const wrap=$('.account-settings,.account-login',root);
+  if(!wrap)return;
+  if(cloud)$('.account-head + section',wrap).after(panel);
+  else wrap.append(panel);
+  if(targeted)requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    if(signal.aborted||!panel.isConnected)return;
+    $('h2',panel).focus({preventScroll:true});
+    panel.scrollIntoView({block:'center',behavior:'instant'});
+  }));
+  if(!cloud)return;
+  const inputs=$$('input',panel),status=$('[role=status]',panel);
+  panel.onchange=async e=>{
+    const toggle=e.target;
+    if(!inputs.includes(toggle))return;
+    const previous=prefs.emailAlerts;
+    const next=Object.fromEntries(inputs.map(input=>[input.dataset.notify,input.checked]));
+    const focused=document.activeElement===toggle;
+    inputs.forEach(input=>input.disabled=true);
+    status.textContent=t('Saving…','Enregistrement…','正在保存…');
+    prefs.emailAlerts=next;
+    let saved=false;
+    try{saved=await persist()}catch{}
+    if(!saved){
+      if(prefs.emailAlerts===next)prefs.emailAlerts=previous;
+      inputs.forEach(input=>input.checked=previous?.[input.dataset.notify]===true);
+    }
+    inputs.forEach(input=>input.disabled=false);
+    if(focused&&document.activeElement===document.body&&toggle.isConnected)toggle.focus({preventScroll:true});
+    status.textContent=saved?t('Preferences saved','Préférences enregistrées','通知设置已保存'):
+      t('Couldn’t save. Try again.','Échec de l’enregistrement. Réessayez.','保存失败，请重试。');
+  };
+}
+
 export function accountView(root, {params}, signal) {
   const requested=params.get('skater'), candidate=byId.get(requested);
   if(client&&(!account||reset))return emailView(root,signal,candidate,reset?'reset':params.get('signup')==='1'?'signup':'login');
-  if(!account)return signedOut(root,signal,candidate,params.get('signup')==='1');
+  if(!account){
+    signedOut(root,signal,candidate,params.get('signup')==='1');
+    return emailAlerts(root,signal,params.get('notifications')==='1');
+  }
   const linked=byId.get(prefs.personal.id);
   root.innerHTML=`<div class="wrap page account-settings stack-lg">
     <div class="account-head"><div><small>${t('Signed in as','Connecté en tant que','当前账户')}</small>
@@ -383,6 +446,7 @@ export function accountView(root, {params}, signal) {
       <div class="account-actions"><button class="text-link" data-change>${change()}</button>${account.userId?'':`<button class="text-link" data-delete>${remove()}</button>`}</div>
     </section>
   </div>`;
+  emailAlerts(root,signal,!requested&&params.get('notifications')==='1');
   $('[data-signout]',root).onclick=logout;
   $('[data-change]',root).onclick=()=>credentials(false);
   if(!account.userId)$('[data-delete]',root).onclick=()=>credentials(true);
@@ -409,4 +473,3 @@ export function accountView(root, {params}, signal) {
     else if(candidate.id!==linked?.id)confirmLink(candidate);
   }
 }
-

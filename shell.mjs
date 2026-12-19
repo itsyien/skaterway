@@ -1,7 +1,7 @@
 import { searchField, bindSearch, resultsView } from './universal.mjs?v=activity1';
 import { connectionsView,updateBell } from './community.mjs';
 import { personalView } from './personal.mjs';
-import { accountView } from './account.mjs?v=cloud1';
+import { accountView } from './account.mjs?v=mail1';
 import { account } from './ui.mjs';
 import { loadAvatars } from './avatar.mjs';
 let syncSearch;

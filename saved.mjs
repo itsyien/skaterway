@@ -51,24 +51,27 @@ export async function savedView(root, _, signal) {
     .map((k) => byId.get(k))
     .filter(Boolean);
   const days = savedDayRows(),
-    movies = Object.keys(prefs.videos);
-  const any = upcoming.length + past.length + athletes.length + days.length + movies.length;
+    movies = Object.keys(prefs.videos),
+    races = Object.keys(prefs.races);
+  const any = upcoming.length + past.length + athletes.length + days.length + movies.length + races.length;
   const section = (title, html) =>
     html ? `<section class="save-section"><h2>${title}</h2><div class="panel">${html}</div></section>` : '';
-  const videos = await Promise.all(
-    movies.map(async (key) => {
+  const savedRaces = (keys, kind) => Promise.all(
+    keys.map(async (key) => {
+      const video = kind === 'videos';
       const [mid, rid] = key.split('/');
       try {
         const m = await loadEvent(mid);
         const r = m.races.find((r) => String(r.id) === rid);
-        if (r?.replay)
-          return `<div class="saved-pair"><a class="list-link" href="${esc(raceLink({ event_id: mid, race_id: rid }, null, { watch: 1 }))}" data-focus="saved-${esc(key)}">
-        ${icon('circle-play')}<span class="grow"><strong>${esc(text(r.stage || r.round, r.distance + ' m', m.name))}</strong>
-        <small>${esc(text(range(m.date, m.end_date), clipLabel(r.replay)))}</small></span>${icon('chevron-right', 16)}</a>${saveControl('videos', key, true)}</div>`;
+        if (r && (!video || r.replay))
+          return `<div class="saved-pair"><a class="list-link" href="${esc(raceLink({ event_id: mid, race_id: rid }, null, video ? { watch: 1 } : {}))}" data-focus="${kind}-${esc(key)}">
+        ${icon(video ? 'circle-play' : 'flag')}<span class="grow"><strong>${esc(text(r.stage || r.round, r.distance + ' m', !video && r.label, m.name))}</strong>
+        <small>${esc(text(range(m.date, m.end_date), video ? clipLabel(r.replay) : r.group))}</small></span>${icon('chevron-right', 16)}</a>${saveControl(kind, key, true)}</div>`;
       } catch {}
-      return `<div class="saved-pair"><span>${t('Video no longer available', 'Vidéo indisponible', '视频暂不可用')}</span>${saveControl('videos', key, true)}</div>`;
+      return `<div class="saved-pair"><span>${video ? t('Video no longer available', 'Vidéo indisponible', '视频暂不可用') : t('Race unavailable', 'Course indisponible', '比赛暂不可用')}</span>${saveControl(kind, key, true)}</div>`;
     }),
   );
+  const [bookmarks, videos] = await Promise.all([savedRaces(races, 'races'), savedRaces(movies, 'videos')]);
   if (signal.aborted) return;
   const unavailable = Object.keys(prefs.meets)
     .filter((k) => !upcoming.some((m) => k === 'meet:' + m.id) && !past.some((m) => k === 'event:' + m.id))
@@ -83,6 +86,7 @@ export async function savedView(root, _, signal) {
    ${section(t('Racing Tools', 'Outils de course', '比赛工具'), days)}
    ${section(t('Competitions', 'Compétitions', '赛事'), meetRows(upcoming) + unavailable)}
    ${section(t('Skaters', 'Patineurs', '运动员'), athletes.map((p) => `<div class="saved-pair">${athleteRow(p)}${saveControl('athletes', p.id, true)}</div>`).join(''))}
+   ${section(t('Races', 'Courses', '比赛'), bookmarks.join(''))}
    ${section(t('Videos', 'Vidéos', '视频'), videos.join(''))}
    <section class="save-section" data-scan-progress hidden></section>
    ${section(t('Result archives', 'Archives de résultats', '成绩归档'), meetRows(past, true))}
@@ -92,9 +96,9 @@ export async function savedView(root, _, signal) {
        : empty(
            t('Your saved races go here', 'Retrouvez vos favoris ici', '在这里查看收藏'),
            t(
-             'Use the bookmark on a competition, skater or race video to find it here.',
-             'Enregistrez une compétition, un patineur ou une vidéo pour les retrouver ici.',
-             '点击赛事、运动员或比赛视频旁的收藏图标即可添加。',
+             'Use the bookmark on a competition, skater, race or video to find it here.',
+             'Enregistrez une compétition, un patineur, une course ou une vidéo pour les retrouver ici.',
+             '点击赛事、运动员、比赛或视频旁的收藏图标即可添加。',
            ),
            `<a class="btn navy" href="#/competitions">${t('Browse competitions', 'Voir les compétitions', '浏览赛事')}${icon('arrow-right', 17)}</a>`,
            'bookmark',
@@ -106,7 +110,7 @@ export async function savedView(root, _, signal) {
 export async function toggleSaved(btn) {
   const { save: kind, id } = btn.dataset;
   if (
-    !['meets', 'athletes', 'videos'].includes(kind) ||
+    !['meets', 'athletes', 'videos', 'races'].includes(kind) ||
     !id ||
     ['__proto__', 'constructor', 'prototype'].includes(id)
   )
@@ -127,6 +131,7 @@ export async function toggleSaved(btn) {
         ? t('Removed from Saved', 'Retiré des favoris', '已取消收藏')
         : kind === 'meets' && id.startsWith('meet:') && future().some(m=>'meet:'+m.id===id)
           ? t('Saved · Reminder added to For You', 'Enregistré · Rappel ajouté dans Pour vous', '已收藏 · 提醒已添加到“推荐”')
+          : account?.userId ? t('Saved to your account', 'Enregistré dans votre compte', '已保存到账户')
           : t('Saved on this device', 'Enregistré sur cet appareil', '已保存到本机'),
     );
   if (route().section === 'saved' || route().section === 'home') {

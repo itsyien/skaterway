@@ -1,5 +1,5 @@
 import {replayClip} from './race-video.mjs';
-import { $, $$, esc, icon, text, displayName, hasValidTime, resultLabel, t, place, formatTime } from './ui.mjs';
+import { $, $$, saveControl, esc, icon, text, displayName, hasValidTime, resultLabel, t, place, formatTime } from './ui.mjs';
 
 // A result needs a clear focal point even on a phone with the roster below the fold.
 export function finishPanel(entries, focus) {
@@ -18,10 +18,9 @@ export function finishPanel(entries, focus) {
       <div class="finish-score"><strong class="numeric">${esc(state.main)}</strong><span>${esc(caption)}</span></div>
     </div>`;
 }
-export function raceShortcuts(race) {
+export function raceShortcuts(race, eventId) {
   const video = replayClip(race.replay),
     hasSplits = race.entries?.some((p) => hasValidTime(p) && (p.broadcast?.observations?.length || p.splits?.length));
-  if (!video && !hasSplits) return '';
   return `<div class="race-shortcuts">
       ${
         video
@@ -29,6 +28,7 @@ export function raceShortcuts(race) {
         ${race.replay.verification === 'screen' ? t('Watch race', 'Voir la course', '观看比赛') : t('Watch video', 'Voir la vidéo', '观看视频')}</button>`
           : ''
       }
+      ${saveControl('races', eventId + '/' + race.id)}
       ${hasSplits ? `<button type="button" class="text-link" data-jump="#lap-section">${icon('timer', 17)}${t('Lap times', 'Temps par tour', '每圈用时')}</button>` : ''}
     </div>`;
 }

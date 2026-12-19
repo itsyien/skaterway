@@ -223,7 +223,7 @@ function controls(s){
     ${note(t('An invitation shares your selected public results with approved members. Your login stays private. A selection is not proof of identity.','Une invitation partage les résultats choisis avec les membres approuvés. Votre identifiant reste privé. Le choix ne prouve pas votre identité.','批准关注后对方可见所选公开成绩。登录名不会公开，所选档案不代表身份认证。'))}
     ${s.sharing?line(athlete(s.sharing),button('private',t('Stop sharing','Arrêter le partage','停止分享'))):note(t('Sharing is off','Partage désactivé','未开启分享'))}
     ${byId.has(id)?button('invite',text(t('Invite for','Inviter pour','邀请关注'),humanName(byId.get(id)))):`<a class="text-link" href="#/account">${t('Link a skater first','Associer un patineur','先关联选手')}</a>`}`:signIn();
-  return `${sharing}<h2>${alerts()}</h2>${settings().map(([key,title])=>`<label class="co-check"><input type="checkbox" data-pref="${key}" ${enabled(key)?'checked':''}>${title}</label>`).join('')}
+  return `${sharing}<a class="text-link" href="#/account?notifications=1">${t('Email notifications','Notifications par courriel','邮件通知')}</a><h2>${alerts()}</h2>${settings().map(([key,title])=>`<label class="co-check"><input type="checkbox" data-pref="${key}" ${enabled(key)?'checked':''}>${title}</label>`).join('')}
     ${note(t('In-app only. Race board alarms are managed separately.','Dans l’application seulement. Les alarmes de course sont indépendantes.','仅限站内通知，比赛提醒单独管理。'))}`;
 }
 export async function connectionsView(root,{params},signal){

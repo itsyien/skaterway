@@ -250,7 +250,7 @@ export async function raceView(root, { path, params }, signal) {
       <h1 tabindex="-1">${esc(title)}</h1><div class="race-context">${context}</div>
       ${lt?'':`<details class="code-detail"><summary>${t('Race code','Code de course','场次代码')}</summary>${esc(r.label)}</details>`}
       <div class="metadata"><span>${icon('map-pin', 16)} ${esc(text(m.location, m.province, disc(m.discipline)))}</span><span>${icon('calendar-days', 16)}${esc(date)}</span></div>
-    </div>${raceShortcuts(r)}</div>
+    </div>${raceShortcuts(r, m.id)}</div>
     <div class="race-content stack-lg">
       <div class="stack-lg">
         <section class="panel">
