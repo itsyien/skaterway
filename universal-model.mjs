@@ -24,7 +24,9 @@ const region=p=>{
 };
 function competition(meet, archived) {
   const title=normalise(meet.name);
-  return {meet,archived,title,terms:fields(title,meet.location,meet.place,region(meet.province),meet.date,
+  const youth=meet.discipline==='ST'&&/\b(?:canadian youth short track|cystc?)\b/.test(title);
+  const aliases=youth?'cyst cystc canadian youth short track championships championnat canadien jeunesse '+(/\b(?:west|ouest)\b/.test(title)?'west ouest':/\b(?:east|est)\b/.test(title)?'east est':''):'';
+  return {meet,archived,title,terms:fields(title,aliases,meet.location,meet.place,region(meet.province),meet.date,
     ...Object.values(meet.translations||{}).map(x=>fields(x?.name,x?.place)))};
 }
 export function buildIndex(people,calendar,archive,rows=[],activity) {
@@ -52,7 +54,7 @@ export function buildIndex(people,calendar,archive,rows=[],activity) {
   return {activity,skaters,competitions:[...calendar.map(m=>competition(m,false)),...past],races,places};
 }
 function contains(words,token) {
-  if (/^\d|^.$/.test(token) || Object.hasOwn(provinces,token.toUpperCase()))
+  if (/^\d|^.$|^(?:est|east|west|ouest)$/.test(token) || Object.hasOwn(provinces,token.toUpperCase()))
     return (' '+words+' ').includes(' '+token+' ');
   return words.includes(token);
 }
@@ -69,7 +71,7 @@ function ranked(items,q,tokens,activity) {
 export function matches(index,query) {
   const q=queryKey(query);
   if(!q) return {skaters:[],competitions:[],races:[],results:[]};
-  const tokens=q.split(' '), races=[], results=[];
+  const tokens=q.split(' '), races=[], results=[], relatedRaces=[], relatedResults=[];
   const final=q.match(/\bfinal ([a-z])\b/)?.[1];
   const number=normalise(query).match(/\b(?:race|course)\s*(\d+[a-z]?)\b/)?.[1];
   const distance=tokens.some(s=>/^\d+m$/.test(s));
@@ -87,9 +89,9 @@ export function matches(index,query) {
       if(rest.length && !rest.every(s=>contains(entry.skater.title,s)||
         (!(distance && index.places.has(s)) && contains(entry.club,s)))) continue;
       found=true;
-      results.push({item,entry});
+      (rest.length?relatedResults:results).push({item,entry});
     }
-    if(found) races.push(item);
+    if(found)(rest.length?relatedRaces:races).push(item);
   }
-  return {skaters:ranked(index.skaters,q,tokens,index.activity),competitions:ranked(index.competitions,q,tokens),races,results};
+  return {skaters:ranked(index.skaters,q,tokens,index.activity),competitions:ranked(index.competitions,q,tokens),races:races.concat(relatedRaces),results:results.concat(relatedResults)};
 }
