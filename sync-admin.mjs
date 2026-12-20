@@ -265,10 +265,27 @@ function notice(text,warning=false){
 }
 const deviceName=d=>d.name||d.status?.name||String(d.id).slice(0,10);
 const detail=(label,value)=>`<div><dt>${label}</dt><dd>${value}</dd></div>`;
+function monitoring(device){
+  const w=device.watch,s=device.status||{};
+  const age=Date.now()-Date.parse(w?.checked);
+  const fresh=Number.isFinite(age)&&Math.abs(age)<180000;
+  const state=fresh?t('Cloud monitor','Surveillance en ligne','云端监控'):t('Cloud check overdue','Vérification en retard','云端检查已延迟');
+  const protection=s.guard==='1.1'?t('Automatic recovery on · v1.1','Récupération automatique active · v1.1','自动恢复已开启 · v1.1'):
+    t('Install Sync 1.1 on this PC for automatic stall recovery and alternate Oval feeds.', 'Installez Sync 1.1 pour relancer les tâches bloquées et utiliser les autres sources de l’Oval.', '请在这台电脑上安装 Sync 1.1，以便自动恢复停滞任务并使用速滑馆备用数据源。');
+  const labels={
+    offline:t('PC offline','PC hors ligne','电脑离线'),source:t('Source unavailable','Source indisponible','数据源不可用'),
+    worker:t('Worker error','Erreur de collecte','同步程序异常'),stuck:t('Checks stalled','Vérifications bloquées','检查停滞'),
+    publishing:t('Publication stalled','Publication bloquée','发布停滞')};
+  return `<p class="${fresh?'':'sy-danger'}">${icon('timer',17)}<span>${w?.checked?state+' · '+stamp(w.checked):t('Awaiting cloud check','En attente de vérification','等待云端检查')} ${fresh?' · '+t('Owner email after 5 min offline','Courriel après 5 min hors ligne','离线 5 分钟后邮件通知站长'):''}</span></p>
+    <p>${icon('sliders-horizontal',17)}<span>${protection}</span></p>
+    ${s.retrying?`<p class="sy-danger">${t('Retrying','Nouvel essai','正在重试')} · ${esc(s.retrying)}</p>`:''}
+    ${s.last_recovery?`<p>${esc(s.last_recovery)}</p>`:''}
+    ${(w?.issues||[]).map(i=>`<p class="sy-danger">${labels[i.kind]||'Sync'} · ${i.retry?t('Email retry pending','Nouvel envoi en attente','邮件等待重试'):i.clearing?t('Checking recovery','Vérification du rétablissement','正在验证恢复状态'):i.emailed?t('Owner alert sent','Alerte envoyée','已通知站长'):t('Alert pending','Alerte en attente','等待发送提醒')}</p>`).join('')}`;
+}
 function health(device,revision,offline) {
   if(!device)return '';
   const s=device.status||{},live=isFresh(device)&&!offline, capacity=s.db_mb>=390;
-  const delayed=s.error||s.sources_failed>0||capacity||Number(s.lag)>60;
+  const delayed=s.error||s.sources_failed>0||capacity||s.retrying||device.watch?.issues?.some(i=>!i.clearing)||Number(s.lag)>60;
   const state=!live ? offline?t('Status unavailable','État indisponible','状态不可用'):device.seen?disabled():noInfo() :
     s.paused ? pause() : delayed ? t('Needs attention','À vérifier','需要检查') : online();
   const chip=live && !s.paused && !delayed ? 'sy-good' : 'sy-late';
@@ -308,7 +325,9 @@ function health(device,revision,offline) {
         <small>${esc([m.day,m.region,m.track].filter(Boolean).join(' · '))}</small>
         <small>${n(m.starts)} ${t('start lists','listes de départ','出发名单')} · ${n(m.races)} ${t('results','résultats','成绩')} · ${n(m.videos)} ${t('videos','vidéos','视频')}</small></div></div>`).join('')}</details>`:''}
       ${s.coverage?`<p>${icon('globe',17)}<span>${t('Meets with results / listed','Avec résultats / inscrites','有成绩的赛事 / 已列出')} · ${esc(s.coverage)}</span></p>`:''}
-      ${Array.isArray(s.issues)?s.issues.map(v=>`<p class="sy-danger">${esc(v)}</p>`).join(''):''}
+      ${monitoring(device)}
+      ${s.long_oval?`<p class="sy-danger">${esc(s.long_oval)}</p>`:''}
+      ${Array.isArray(s.issues)?s.issues.map(v=>`<p class="sy-danger">${String(v).startsWith('long-oval · URLError')?t('Calgary Oval timing server unreachable. Other sources are still running.', 'Chronométrage de Calgary inaccessible. Les autres sources restent actives.', '卡尔加里速滑馆计时服务暂时无法连接。其他数据源仍在运行。'):esc(v)}</p>`).join(''):''}
       ${s.sources_failed>0?`<p class="sy-danger">${icon('triangle-alert',17)}<span>${t('Sources to check','Sources à vérifier','待检查的来源')} · ${n(s.sources_failed)}</span></p>`:''}
       ${s.history?`<p>${icon('archive',17)}<span>${esc(s.history)}</span></p>`:''}
       ${Number.isFinite(s.feed_mb)?`<p>${icon('globe',17)}<span>${t('Estimated public feed traffic · 30 days','Trafic estimé du flux public · 30 jours','公共数据流量估算 · 30 天')} · ${n(s.feed_mb)} MB</span></p>`:''}
