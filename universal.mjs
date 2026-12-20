@@ -34,10 +34,12 @@ function save(list) {
   try { localStorage.setItem(recentKey,JSON.stringify(list)); } catch {}
 }
 
-import {generation as liveVersion,cachedRaces} from './sync-feed.mjs';
+import {generation as liveVersion,cachedRaces,searchBehind} from './sync-feed.mjs';
 const savedRaceCount=archive.reduce((n,m)=>n+m.race_count,0);
 let pending,built=-1;
+let baseRows;
 async function load() {
+  if(baseRows)return buildIndex(people,future(),archive,await cachedRaces(baseRows),catalogue.activity);
   const hash=catalogue.search_sha256;
   if(!/^[a-z0-9-]+$/.test(catalogue.generation)||!/^[a-f0-9]{64}$/.test(hash)) throw Error('Missing search index');
   const response=await fetch('athlete-data/'+catalogue.generation+'/search-'+hash+'.bin',{signal:AbortSignal.timeout(25000)});
@@ -50,7 +52,8 @@ async function load() {
   const {generation,rows}=await new Response(stream).json();
   if(generation!==catalogue.generation || rows.length!==savedRaceCount)
     throw Error('Old search index');
-  return buildIndex(people,future(),archive,cachedRaces(rows),catalogue.activity);
+  baseRows=rows;
+  return buildIndex(people,future(),archive,await cachedRaces(rows),catalogue.activity);
 }
 export function searchIndex(){
   if(built!==liveVersion){pending=null;facts=null;built=liveVersion}
@@ -69,6 +72,7 @@ async function search(q) {
     warning='<p class="us-note" role="status">'+t('Race and result search is unavailable. Reload to retry.',
       'Recherche de courses et résultats indisponible. Rechargez la page.','场次和成绩搜索暂不可用，请刷新重试。')+'</p>';
   }
+  if(searchBehind&&!warning)warning='<p class="us-note" role="status">'+t('Recent results are temporarily unavailable. Showing saved results.','Résultats récents indisponibles. Résultats enregistrés affichés.','近期成绩暂时不可用，正在显示已保存的成绩。')+'</p>';
   return {groups:matches(index,q),warning};
 }
 

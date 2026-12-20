@@ -11,12 +11,13 @@ const link=(path,params)=>esc(url('#/'+path,params));
 const profile=p=>`<a class="text-link" href="${esc(profileLink(p.id))}">${name(p)}</a>`;
 const race=r=>`<a class="text-link" href="${esc(raceLink(r,r.id))}">${formatTime(r.time)}<span class="sr-only"> · ${name(r.person)} · ${esc(text(r.meet.name,shortDate(r.date),roundName(r.round)))}</span></a>`;
 const noData=()=>t('No valid times for these filters','Aucun temps valide pour ces filtres','当前筛选条件下没有有效成绩');
-let cached;
+let cached,cachedIndex;
 export async function exploreView(root,{section,params},signal){
   const comparing=section==='compare';
   const title=comparing?compare():ranking();
   try{
-    cached??=performances((await searchIndex()).races);
+    const index=await searchIndex();
+    if(index!==cachedIndex){cached=performances(index.races);cachedIndex=index}
   }catch{
     if(signal.aborted)return;
     root.innerHTML=`<div class="wrap page"><h1 tabindex="-1">${title}</h1>${empty(t('Results unavailable','Résultats indisponibles','成绩暂不可用'),'',`<button class="btn secondary">${t('Retry','Réessayer','重试')}</button>`)}</div>`;

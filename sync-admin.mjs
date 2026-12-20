@@ -153,7 +153,7 @@ const intervals=()=>[
   ['calendar',t('Upcoming meets','Prochaines compétitions','即将举办的赛事'),1800,1800],
 ];
 const historyModes=()=>[
-  ['idle',t('When idle','En période creuse','空闲时')],
+  ['idle',t('Background (1.4+) · When idle (older versions)','Arrière-plan (1.4+) · Au repos (anciennes versions)','后台检查（1.4 起）· 旧版空闲时检查')],
   ['night',t('Overnight','La nuit','夜间')],
   ['paused',pause()]
 ];
@@ -331,8 +331,9 @@ function queueSummary(s,site,settings,applied,live){
     s.paused||applied&&settings.history==='paused'?pause():
     s.feed_mb>=3500||s.db_mb>=390?t('Usage limit','Limite atteinte','用量已达上限'):
     s.queue>5500?t('Uploads first','Envois prioritaires','优先上传'):
-    s.active_meets>0?t('Waiting for meets to finish','En attente de la fin des compétitions','等待赛事结束'):
+    s.active_meets>0&&/^1\.[0-3]\./.test(s.build||'1.0.')?t('Waiting for meets to finish','En attente de la fin des compétitions','等待赛事结束'):
     applied&&settings.history==='night'?t('Overnight only','La nuit uniquement','仅夜间检查'):
+    s.active_meets>0?t('Background checks · Live results first','En arrière-plan · Priorité au direct','后台检查 · 实时成绩优先'):
     t('Background checks','En arrière-plan','后台检查');
   const card=(label,n,hint)=>`<div><dt>${label}</dt><dd>${countText(n)}</dd><small>${hint}</small></div>`;
   const parts=s.queue===0||Number.isFinite(s.queue_heats)?

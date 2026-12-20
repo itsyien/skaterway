@@ -88,6 +88,7 @@ async function tick(initial=false) {
       }
     }while(list.events.length===150);
     last=Date.now();
+    if(searchBehind&&last>=retryAt){generation++;rerender=true}
     if(changed){
       env.archive.sort((a,b)=>b.date.localeCompare(a.date));
       profiles.clear();generation++;
@@ -101,7 +102,7 @@ async function tick(initial=false) {
 }
 export function connectFeed(context){
   env=context;
-  tick(true);
+  initialFeed=tick(true);
   setInterval(()=>tick(),12000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick(true)});
   window.addEventListener('focus',()=>{if(Date.now()-last>12000)tick(true)});
@@ -150,10 +151,106 @@ export async function profileData(id,base){
   if(profiles.size>=50)profiles.clear();
   profiles.set(id,joined);return joined;
 }
-export function cachedRaces(rows){
+// Public search rows only. Resume on (revision, meet, heat) because one upload
+// may contain many heats. A partially fetched revision never replaces a good one.
+let initialFeed, fetching, indexed=-1, cacheLoaded=false, retryAt=0;
+const compact=new Map();
+export let searchBehind=false;
+function cacheDB(){
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open('skaterway-public-results-v1',1);
+    req.onupgradeneeded=()=>req.result.createObjectStore('heats');
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=req.onblocked=()=>reject(Error('Storage unavailable'));
+  });
+}
+async function stored(changes){
+  const db=await cacheDB();
+  try{
+    return await new Promise((resolve,reject)=>{
+      const tx=db.transaction('heats',changes?'readwrite':'readonly');
+      const table=tx.objectStore('heats');
+      let request;
+      if(changes)for(const [key,val] of changes)table.put(val,key);
+      else request=table.getAll();
+      tx.oncomplete=()=>resolve(request?.result);
+      tx.onabort=()=>reject(tx.error);
+    });
+  }finally{db.close()}
+}
+function validRow(r){
+  return Number.isSafeInteger(r?.v)&&idOk(r.id)&&idOk(r.event_id)&&Array.isArray(r.entries)&&
+    r.entries.length>0&&r.entries.every(x=>Array.isArray(x)&&idOk(x[0])&&typeof x[7]==='string');
+}
+async function advance(){
+  await initialFeed;
+  if(!cacheLoaded){
+    cacheLoaded=true;
+    try{
+      for(const r of await stored()){
+        if(validRow(r)&&byEvent.get(r.event_id)?.rev>=r.v)compact.set(r.event_id+'/'+r.id,r);
+      }
+    }catch{} // Private browsing and disabled storage can still use the live feed.
+  }
+  const until=cursor;
+  if(indexed===until||Date.now()<retryAt)return;
+  const changes=new Map(), counts=new Map();
+  for(const r of compact.values()){
+    const value=counts.get(r.event_id)||{n:0,v:0};
+    value.n++;value.v=Math.max(value.v,r.v);counts.set(r.event_id,value);
+  }
+  // Revisions also cover non-result changes. Only trust a cached prefix when
+  // all the meet's published rows are present, including the last batch.
+  let start=indexed;
+  if(start<0){
+    start=until;
+    for(const m of byEvent.values())if(m.race_count){
+      const prev=counts.get(m.id);
+      if(!prev||prev.n!==m.race_count){start=0;break}
+      if(prev.v<m.rev)start=Math.min(start,prev.v);
+    }
+  }
+  let next={since:start,until};
+  if(start<until)for(;;){
+    const page=await read('search',next,12000);
+    if(!Array.isArray(page)||!page.every(validRow))throw Error('Invalid public results');
+    if(!page.length)break;
+    for(const row of page){
+      if(!byEvent.has(row.event_id)||row.v>until)throw Error('New revision');
+      changes.set(row.event_id+'/'+row.id,row);
+    }
+    const last=page.at(-1);
+    if(last.v<next.since||(last.v===next.since&&last.event_id===next.id&&last.id===next.race))throw Error('Repeated page');
+    next={since:last.v,id:last.event_id,race:last.id,until};
+    if(page.length<160)break;
+  }
+  for(const [k,r] of changes)compact.set(k,r);
+  indexed=until;searchBehind=false;
+  if(changes.size)stored(changes).catch(()=>{});
+}
+export async function cachedRaces(rows){
+  if(env){
+    try{
+      await (fetching??=advance().finally(()=>{fetching=null}));
+    }catch{searchBehind=true;retryAt=Date.now()+30000}
+  }
   const newRows=new Map();
+  const indices=new Map((env?.people||[]).map((p,i)=>[p.id,i]));
+  const pos=(id,name,club)=>{
+    if(!indices.has(id)){
+      person({id,name,club});
+      indices.set(id,env.people.length-1);
+    }
+    return indices.get(id);
+  };
+  for(const [key,r] of compact){
+    const entries=r.entries.map(([id,club,rank,ms,raw,status,suspect,name])=>[pos(id,name,club),club,rank,ms,raw,status,suspect]);
+    newRows.set(key,{...r,race_id:r.id,entries});
+  }
   for(const m of records.values())if(env.archive.some(e=>e.id===m.id))for(const r of m.races){
-    newRows.set(m.id+'/'+r.id,{...r,event_id:m.id,race_id:r.id,entries:r.entries.map(x=>[env.byId.get(x.athlete_id)||{name:x.name,id:x.athlete_id},x.club,x.rank,x.time_ms,x.time_raw,x.status,x.suspect])});
+    const k=m.id+'/'+r.id;
+    if(newRows.get(k)?.v>m.rev)continue;
+    newRows.set(k,{...r,event_id:m.id,race_id:r.id,entries:r.entries.map(x=>[pos(x.athlete_id,x.name,x.club),x.club,x.rank,x.time_ms,x.time_raw,x.status,x.suspect])});
   }
   if(!newRows.size)return rows;
   return rows.filter(r=>!newRows.has(r.event_id+'/'+(r.race_id||r.id))).concat([...newRows.values()]);
