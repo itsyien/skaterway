@@ -31,7 +31,9 @@ function errorMessage(reason, action) {
   if(/matching official/.test(code))return t('Reopen the race and select its official broadcast.','Rouvrez la course et choisissez sa diffusion officielle.','请重新打开比赛并选择官方视频。');
   if(/no longer available|review conflict/.test(code))return t('This submission has already changed. Refresh to see the latest review.', 'Ce repère a déjà été modifié. Actualisez pour afficher sa révision.', '此标记已更改，请刷新查看最新审核结果。');
   if(reason?.network || /fetch|network|offline|connection/.test(code))return failed();
-  if(action==='claim'||action==='pair')return t('The code could not be used. Check it or request a fresh one.', 'Code refusé. Vérifiez-le ou demandez un nouveau code.', '代码无效。请检查或申请新代码。');
+  if(/jwt|unauthor|sign in with a confirmed/.test(code))return t('Sign in again with your confirmed email.','Reconnectez-vous avec votre adresse confirmée.','请使用已验证的邮箱重新登录。');
+  if(action==='claim'&&/invalid or used setup/.test(code))return t('This owner code is incorrect or has already been used. Refresh to check your access.', 'Ce code propriétaire est incorrect ou déjà utilisé. Actualisez la page pour vérifier votre accès.', '站长代码不正确或已使用。请刷新页面查看权限。');
+  if(action==='pair'&&/enter the code displayed/.test(code))return pairingHint();
   if(action==='grant')return t('Check the address and make sure the account email is confirmed.', 'Vérifiez l’adresse et la confirmation du courriel du compte.', '请检查地址并确保该账户已确认邮箱。');
   if(/permission|forbidden|denied|unauthor|owner|jwt/.test(code))return accessError();
   if(action==='status')return failed();
@@ -234,21 +236,28 @@ const discard=()=>t('Discard','Annuler','放弃');
 const changeNote=()=>t('Unsaved changes','Modifications non enregistrées','更改尚未保存');
 const refreshTitle=()=>t('Refresh','Actualiser','刷新');
 const noInfo=()=>t('No report yet','Aucun signal reçu','尚未报告');
+const ownerHint=()=>t('Use the 32-character code from Private Owner Setup.txt on your original computer.', 'Utilisez le code de 32 caractères de Private Owner Setup.txt sur votre ordinateur d’origine.', '请使用原电脑上 Private Owner Setup.txt 文件中的 32 位站长代码。');
+const pairingHint=()=>t('Enter the current 12-character code from Skaterway Sync on the new PC.', 'Entrez le code actuel de 12 caractères de Skaterway Sync sur le nouveau PC.', '请输入新电脑上 Skaterway Sync 显示的 12 位配对码。');
+const cleanCode=value=>value.normalize('NFKC').replace(/[\s\u200b-\u200f\u2010-\u2015-]/gu,'');
 function codeForm(claim=false){
   const title=claim?t('Set up the owner account','Configurer le compte propriétaire','设置站长账户'):pair();
   return `<form class="panel inset stack sy-code" method="post" data-command="${claim?'claim':'pair'}">
     <div class="stack-sm"><h2>${title}</h2>
     <p>${claim?
-      t('Use the private setup code to designate this confirmed account as the site owner.', 'Entrez le code privé pour désigner ce compte confirmé comme propriétaire du site.', '输入专用设置代码，将此已验证账户设为站长。'):
+      t('Check the owner account below. You’ll pair the Windows PC next.', 'Vérifiez le compte propriétaire ci-dessous. Vous associerez le PC Windows ensuite.', '请先核对下方的站长账户，下一步再配对 Windows 电脑。'):
       t('Enter the 12-character code shown by Skaterway Sync on the new PC. It expires in 15 minutes. Pairing leaves the current publisher in place.',
       'Entrez le code de 12 caractères affiché sur le nouveau PC. Il expire après 15 minutes. Le serveur actuel continue de publier.',
       '请输入新电脑上显示的 12 位代码。代码 15 分钟有效；配对不会切换发布端。')}</p></div>
-    ${claim?`<strong>${esc(prefs.name)}</strong>`:''}
-    <div class="sy-codebox"><label>${claim?t('Private setup code','Code de configuration privé','专用设置代码'):pairCode()}
-      <input type="${claim?'password':'text'}" name="code" required autocomplete="off" spellcheck="false" autocapitalize="characters" maxlength="${claim?48:20}"></label>
+    ${claim?`<strong>${esc(prefs.name)}</strong>
+      <div class="stack-sm"><p>${ownerHint()}</p>
+      <div><button type="button" class="text-link" data-owner-file>${t('Choose Private Owner Setup.txt','Choisir Private Owner Setup.txt','选择 Private Owner Setup.txt')}</button>
+      <input hidden type="file" accept=".txt" data-owner-picker></div>
+      <small role="status" data-code-status>${t('The file stays on this device. You can also paste the code below.', 'Le fichier reste sur cet appareil. Vous pouvez aussi coller le code ci-dessous.', '文件仅在此设备上读取。也可以在下方粘贴代码。')}</small></div>`:''}
+    <p id="sy-code-error" role="alert" hidden></p>
+    <div class="sy-codebox"><label>${claim?t('Owner setup code','Code propriétaire','站长设置代码'):pairCode()}
+      <input type="${claim?'password':'text'}" name="code" required autocomplete="off" spellcheck="false" autocapitalize="characters" maxlength="96" aria-describedby="sy-code-error" placeholder="${claim?t('32 characters','32 caractères','32 位站长代码'):t('12 characters','12 caractères','12 位配对码')}"></label>
       <button class="btn navy" type="submit">${claim?t('Set owner','Confirmer','确认站长'):connect()}</button>
     </div>
-    <p role="alert" hidden></p>
   </form>`;
 }
 function notice(text,warning=false){
@@ -674,7 +683,10 @@ export function syncAdmin(root,signal) {
       if(conflict&&!offline) {
         const box=$('[data-conflict]',main);
         if(box?.childElementCount)box.scrollIntoView({block:'nearest'});
-      }else message(errorSlot,errorMessage(e,action));
+      }else{
+        message(errorSlot,errorMessage(e,action));
+        if(form?.matches('.sy-code'))errorSlot.scrollIntoView({block:'center'});
+      }
     }finally{
       writing=poll.disabled=false;
       main.removeAttribute('aria-busy');
@@ -682,6 +694,38 @@ export function syncAdmin(root,signal) {
       later();
     }
   }
+  main.addEventListener('input',ev=>{
+    const input=ev.target;
+    if(!input.matches('.sy-code [name=code]'))return;
+    message($('[role=alert]',input.form),'');
+    input.removeAttribute('aria-invalid');
+    const status=$('[data-code-status]',input.form);
+    if(status)status.textContent='';
+  });
+  main.addEventListener('change',async ev=>{
+    const picker=ev.target;
+    if(!picker.matches('[data-owner-picker]')||!picker.files.length)return;
+    const form=picker.form,file=picker.files[0],input=form.elements.code;
+    picker.value='';
+    input.value='';
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+    let code;
+    try{
+      if(file.size<=4096){
+        const lines=(await file.text()).split(/\r?\n/).map(x=>x.trim());
+        const label=lines.indexOf('Owner code (use once)');
+        if(label>=0&&/^Skaterway\s*\|\s*Private Owner Setup$/i.test(lines[0]))code=lines[label+1];
+      }
+    }catch{}
+    if(!form.isConnected||input.value||writing)return;
+    if(!code||!/^[a-f0-9]{32}$/i.test(code)){
+      message($('[role=alert]',form),t('Couldn’t read the setup file. Paste the 32-character owner code below.', 'Fichier illisible. Collez le code propriétaire de 32 caractères.', '无法读取设置文件。请粘贴 32 位站长代码。'));
+      return;
+    }
+    input.value=code;
+    $('[data-code-status]',form).textContent=t('Code loaded. Check your account, then select Set owner.', 'Code chargé. Vérifiez votre compte avant de confirmer.', '代码已读取。请核对账户，然后选择“确认站长”。');
+    $('[type=submit]',form).focus();
+  });
   main.onsubmit=async ev=>{
     ev.preventDefault();
     const form=ev.target,action=form.dataset.command;
@@ -691,9 +735,15 @@ export function syncAdmin(root,signal) {
       const email=form.elements.email.value.trim();
       if(await confirmation(grant(),`<p>${esc(email)}</p><p>${t('This account will be able to suggest timestamps.','Ce compte pourra proposer des repères.','此账户将可以建议时间标记。')}</p>`,grant()))send(action,{email},form);
     }else{
-      const claim=action==='claim',code=form.elements.code.value.replace(/[\s-]/g,'');
+      const claim=action==='claim',input=form.elements.code,code=cleanCode(input.value);
       if(!(claim?/^[a-f0-9]{32}$/i:/^[a-z0-9]{12}$/i).test(code)){
-        message(alert,t('Check the code and try again.', 'Vérifiez le code et réessayez.', '请核对代码并重试。'));
+        const wrongStep=claim&&/^[a-z0-9]{12}$/i.test(code);
+        const hint=wrongStep?t('That looks like a PC pairing code. Save it for the next step.', 'Ce code de jumelage sert à l’étape suivante.', '这是电脑配对码，下一步才会用到。')+' ':'';
+        if(!claim&&code.length>12)input.value='';
+        message(alert,hint+(claim?ownerHint():pairingHint()));
+        input.setAttribute('aria-invalid','true');
+        input.focus();input.select();
+        alert.scrollIntoView({block:'center'});
         return;
       }
       send(action,{code},form);
@@ -702,6 +752,7 @@ export function syncAdmin(root,signal) {
   main.onclick=async ev=>{
     const button=ev.target.closest('button');
     if(!button||!data)return;
+    if(button.hasAttribute('data-owner-file'))return $('[data-owner-picker]',button.form).click();
     const {sectionKey,group,cmd,id,viewPc}=button.dataset;
     if(sectionKey)selectTab(sectionKey);
     if(viewPc){
