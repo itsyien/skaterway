@@ -380,7 +380,7 @@ function health(device,revision,offline,settings={}) {
     <div class="section-line">
       <div class="stack-sm"><div class="sy-device-title"><h2>${esc(deviceName(device))}</h2>
         <span class="sy-badge ${chip}">${esc(state)}</span></div>
-        <small>${device.active?publisher():preview()}${s.build?' · v'+esc(s.build):''} · ${report}</small>
+        <small>${device.active?publisher():preview()}${s.build?' · v'+esc(s.build):''} · ${report} · ${t('Refreshes every 15 sec','Actualisation toutes les 15 s','每 15 秒刷新')}</small>
       </div>
       ${device.active && +device.applied!==+revision?`<span class="status-flag">${waiting()}</span>`:''}
     </div>
@@ -394,11 +394,11 @@ function health(device,revision,offline,settings={}) {
     ${activity(s,live,settings,applied)}
     ${queueSummary(s,site,settings,applied,live)}
     ${published(s,site)}
-    ${!Array.isArray(s.active_jobs)&&s.build?notice(t('Install Sync 1.2 on this PC to see running tasks and a breakdown of pending uploads.',
-      'Installez Sync 1.2 pour voir les tâches en cours et le détail des envois.',
-      '在此电脑上安装 Sync 1.2 可查看当前任务和待上传明细。')):''}
+    ${!Array.isArray(s.active_jobs)&&s.build?notice(t('Install Sync 1.2 on '+deviceName(device)+' to see running tasks and a breakdown of pending uploads.',
+      'Installez Sync 1.2 sur '+deviceName(device)+' pour voir les tâches en cours et le détail des envois.',
+      '在 '+deviceName(device)+' 上安装 Sync 1.2 可查看当前任务和待上传明细。')):''}
     <div class="sy-diagnostics">
-      ${site?`<p>${icon('layers-3',17)}<span>${t('Stored on PC','Sur le PC','本机保存')} · ${t('Meets','Compétitions','赛事')} ${n(s.meets)} · ${t('Races','Courses','比赛')} ${n(s.races)} · ${t('Videos','Vidéos','视频')} ${n(s.videos)}</span></p>`:''}
+      ${site?`<p>${icon('layers-3',17)}<span>${t('Stored on ','Stocké sur ','存储在 ')+esc(deviceName(device))} · ${t('Meets','Compétitions','赛事')} ${n(s.meets)} · ${t('Races','Courses','比赛')} ${n(s.races)} · ${t('Videos','Vidéos','视频')} ${n(s.videos)}</span></p>`:''}
       ${s.lag>=0?`<p>${icon('timer',17)}<span>${t('Latest result from detection to publication','Dernier résultat, de la détection à la publication','最新成绩从发现到发布')} · <strong>${lag}</strong></span></p>`:''}
       ${s.recent?.length?`<details class="sy-readings" data-part="meets"><summary>${t('Recent meets and start lists','Compétitions et listes de départ','近期赛事和出发名单')}</summary>
         ${s.recent.slice(0,6).map(m=>`<div class="sy-item"><div class="grow"><strong>${esc(m.name)}</strong>
