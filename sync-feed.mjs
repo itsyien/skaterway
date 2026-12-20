@@ -253,5 +253,16 @@ export async function cachedRaces(rows){
     newRows.set(k,{...r,event_id:m.id,race_id:r.id,entries:r.entries.map(x=>[pos(x.athlete_id,x.name,x.club),x.club,x.rank,x.time_ms,x.time_raw,x.status,x.suspect])});
   }
   if(!newRows.size)return rows;
-  return rows.filter(r=>!newRows.has(r.event_id+'/'+(r.race_id||r.id))).concat([...newRows.values()]);
+  // Supabase orders a batch by opaque ID. Keep heats in official number
+  // order within each meet and insert new meets in the archive's date order.
+  const grouped=new Map(), changed=new Set();
+  const add=r=>{
+    if(!grouped.has(r.event_id))grouped.set(r.event_id,[]);
+    grouped.get(r.event_id).push(r);
+  };
+  for(const r of rows)if(!newRows.has(r.event_id+'/'+(r.race_id||r.id)))add(r);
+  for(const r of newRows.values()){add(r);changed.add(r.event_id)}
+  const order=new Intl.Collator('en',{numeric:true,sensitivity:'base'});
+  for(const key of changed)grouped.get(key).sort((a,b)=>order.compare(a.label,b.label));
+  return env.archive.flatMap(m=>grouped.get(m.id)||[]);
 }

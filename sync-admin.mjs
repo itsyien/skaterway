@@ -153,7 +153,7 @@ const intervals=()=>[
   ['calendar',t('Upcoming meets','Prochaines compétitions','即将举办的赛事'),1800,1800],
 ];
 const historyModes=()=>[
-  ['idle',t('Background (1.4+) · When idle (older versions)','Arrière-plan (1.4+) · Au repos (anciennes versions)','后台检查（1.4 起）· 旧版空闲时检查')],
+  ['idle',t('Automatic','Automatique','自动')],
   ['night',t('Overnight','La nuit','夜间')],
   ['paused',pause()]
 ];
@@ -342,7 +342,7 @@ function queueSummary(s,site,settings,applied,live){
   if(s.queue_retry>0)parts.push(t('Retrying','À réessayer','待重试')+' '+countText(s.queue_retry));
   return `<dl class="sy-queues">
     ${card(t('Upload queue','Envois en attente','待上传'),s.queue,parts.join(' · '))}
-    ${card(t('Archive checks','Archives en attente','待检查历史赛事'),pending,pending===0?t('Up to date','À jour','已完成'):held)}
+    ${card(t('Archive checks','Archives en attente','待检查历史赛事'),pending,pending===0&&live&&!s.paused?t('No checks due','Aucun contrôle prévu pour le moment','目前无需检查'):held)}
     ${site?.lookups?card(t('Lookups waiting','Recherches en attente','等待查询'),site.lookups.waiting,t('In progress','En cours','处理中')+' '+countText(site.lookups.working)):''}
   </dl>`;
 }
