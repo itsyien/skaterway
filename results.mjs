@@ -44,8 +44,11 @@ import { clipLabel, recording, scanButton, timestamp, wireRecording } from './re
 import { youtubeUrl, replayClip } from './race-video.mjs';
 
 export function groupLabel(group = '') {
-  const raw = String(group || '').trim(),
-    suffix = raw.match(/\s*(mixed genders|female|male|feminin|masculin)$/i);
+  const raw = String(group || '').trim().replace(/\b(female|male|feminin|masculin)\s+\1\b/gi, '$1');
+  const style = raw.match(/\s*·\s*(Olympic Style|Mass Start|Group start)$/i);
+  if (style) return text(groupLabel(raw.slice(0,style.index)), /^Olympic/i.test(style[1])
+    ? t('Olympic style','Style olympique','奥运赛制') : t('Mass start','Départ groupé','集体出发'));
+  const suffix = raw.match(/\s*(mixed genders|female|male|feminin|masculin)$/i);
   if (!suffix) return raw;
   const sex = /female|feminin/i.test(suffix[1])
     ? t('Women', 'Femmes', '女子')
@@ -217,10 +220,13 @@ export async function raceView(root, { path, params }, signal) {
   const lt = m.discipline === 'LT',
     selected = r.entries.find((p) => p.athlete_id === chosen);
   const title = lt ? r.label : text(r.distance + ' m', roundName(r.round));
+  const titleParts = title.toLowerCase().split(/\s*·\s*/);
+  const hasPart = v => v && titleParts.includes(String(v).trim().toLowerCase());
+  const pairStandings = lt && r.format !== 'mass-start';
   const context = esc(
     text(
-      lt && roundName(r.round),
-      groupLabel(r.group),
+      lt && !hasPart(r.round) && roundName(r.round),
+      !hasPart(r.group) && groupLabel(r.group),
       r.program ? t('Program ', 'Programme ', '赛程 ') + r.program : '',
       r.track && r.track !== 'unknown' ? r.track.replace(/m$/, ' m') : '',
     ),
@@ -257,9 +263,9 @@ export async function raceView(root, { path, params }, signal) {
     <div class="race-content stack-lg">
       <div class="stack-lg">
         <section class="panel">
-          <div class="section-line inset"><h2>${summary ? t('Results by distance','Résultats par distance','按距离汇总的成绩') : lt ? t('Group standings', 'Classement du groupe', '分组排名') : t('Race results', 'Résultats', '本场成绩')}</h2>
+          <div class="section-line inset"><h2>${summary ? t('Results by distance','Résultats par distance','按距离汇总的成绩') : pairStandings ? t('Group standings', 'Classement du groupe', '分组排名') : t('Race results', 'Résultats', '本场成绩')}</h2>
               ${external(source, r.source ? t('Source sheet', 'Feuille source', '原始成绩单') : t('Organizer', 'Organisateur', '主办方'))}</div>
-          ${summary ? `<p class="inset line-note">${t("These results can include different heats. Any places shown are from the organizer’s results.", "Ces résultats peuvent regrouper plusieurs courses. Les places affichées proviennent des résultats de l’organisateur.", "此处可能包含不同场次，名次来自主办方的成绩单。")}</p>` : lt ? `<p class="inset line-note">${t('These skaters are in the same standings. They may have skated in different pairs.', 'Ces patineurs figurent au même classement et peuvent avoir couru dans des paires différentes.', '以下是同组排名，选手可能分属不同出发组。')}</p>` : ''}
+          ${summary ? `<p class="inset line-note">${t("These results can include different heats. Any places shown are from the organizer’s results.", "Ces résultats peuvent regrouper plusieurs courses. Les places affichées proviennent des résultats de l’organisateur.", "此处可能包含不同场次，名次来自主办方的成绩单。")}</p>` : pairStandings ? `<p class="inset line-note">${t('These skaters are in the same standings. They may have skated in different pairs.', 'Ces patineurs figurent au même classement et peuvent avoir couru dans des paires différentes.', '以下是同组排名，选手可能分属不同出发组。')}</p>` : ''}
           ${board(summary && selected ? [selected, ...r.entries.filter(x=>x!==selected)] : r.entries, chosen, summary)}
         </section>
         <section id="lap-section" class="panel inset"></section>
