@@ -1,4 +1,4 @@
-import { $, $$, t, text, esc, icon, people, archive, future, catalogue, humanName, shortDate, range,
+import { $, $$, t, text, esc, icon, avatar, people, archive, future, catalogue, humanName, shortDate, range,
   raceDateText, resultLabel, raceTitle, roundName, profileLink, meetLink, raceLink, url, navigate,
   updateState, busy, empty, stamp, account, prefs, persist } from './ui.mjs';
 import { replayClip } from './race-video.mjs';
@@ -73,13 +73,13 @@ async function search(q) {
 }
 
 function row(kind,data,q,id,compact) {
-  let title,info,href,extra='',glyph;
+  let title,info,href,extra='',glyph,skater;
   if(kind==='skaters') {
     const p=data.person;
     title=humanName(p);
     info=text(p.club||p.clubs?.join(' / '),p.scope_meet,shortDate(p.scope_date));
     href=profileLink(p.id,q);
-    glyph='user-round';
+    skater=p;
   } else if(kind==='competitions') {
     const {meet:m,archived}=data;
     title=m.name;
@@ -97,7 +97,7 @@ function row(kind,data,q,id,compact) {
     href=raceLink(link,person?.id);
     title=person?humanName(person):race;
     info=text(person && race,m.name,m.location,raceDateText({...r,event_date:m.date,event_end_date:m.end_date}));
-    glyph=person?'clock':'flag';
+    skater=person; glyph='flag';
     if(entry) {
       const result=resultLabel(entry);
       extra='<strong class="us-time">'+esc(text(result.main,result.detail))+'</strong>';
@@ -109,7 +109,7 @@ function row(kind,data,q,id,compact) {
     }
   }
   return `<a class="us-row" data-focus="${compact?'suggest':'us'}-${kind}-${id}" href="${esc(href)}">
-    ${icon(glyph,19)}<span><strong>${esc(title)}</strong> ${extra}<small>${esc(info)}</small></span>${icon('chevron-right',16)}</a>`;
+    ${skater?avatar(skater):icon(glyph,19)}<span><strong>${esc(title)}</strong> ${extra}<small>${esc(info)}</small></span>${icon('chevron-right',16)}</a>`;
 }
 function sections(groups,q,category,limit,compact=false) {
   const labels=names();

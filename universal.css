@@ -15,6 +15,8 @@
 .us-head a:hover,.us-head button:hover{text-decoration:underline}
 .us-row,.us-recent a,.us-all{padding:14px 18px;gap:14px;line-height:1.38}
 .us-row>span{flex:1;min-width:0}
+.us-row>.avatar{width:40px;height:40px;flex:none;border-radius:50%;object-fit:cover}
+#us-popup .us-row>.avatar{width:36px;height:36px}
 .us-row>.i,.us-recent .i{color:var(--muted);flex:none}
 .us-row+.us-row,.us-all{border-top:1px solid var(--line)}
 .us-row:hover,.us-recent:hover,.us-all:hover,.us-row:focus-visible{background:var(--hover)}
