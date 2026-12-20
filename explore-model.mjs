@@ -1,18 +1,27 @@
-import {hasValidTime} from './athlete-model.mjs';
+import {hasValidTime,normalise} from './athlete-model.mjs';
 
-const regions=new Map(Object.entries({
-  Alberta:'AB','British Columbia':'BC',Manitoba:'MB','New Brunswick':'NB',
-  'Newfoundland and Labrador':'NL','Nova Scotia':'NS','Northwest Territories':'NT',
-  Nunavut:'NU',Ontario:'ON','Prince Edward Island':'PE',Québec:'QC',Quebec:'QC',Saskatchewan:'SK',Yukon:'YT'
-}));
-// Only exact club labels in the local province directory. Never infer from the rink.
-for(const club of ['Banff/Canmore','Calgary Grizzlies Speed Skating Club','Calgary Speed Skating Association',
-  'Edmonton','Ichiban','Legendary Speed Skating Club','Lethbridge','Lloydminster Border Blades','Medicine Hat',
-  'Peace River SSC','Peace Wapiti SSC','Red Deer','Rocky Mountain House'])regions.set(club,'AB');
-
-export function provinceOf(club){
-  return /^(AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT)$/.test(club)?club:regions.get(club)||'';
+// Affiliation is from the published club or federation. A host rink does not establish it.
+const affiliations={
+  AB:'Alberta|Banff/Canmore|Canmore|Calgary|Calgary Grizzlies|Calgary Speed Skating Assoc|Calgary Speed Skating Association|Edmonton|Ichiban|Legendary|Lethbridge|Lloydminster Border Blades|Medicine Hat|Peace River|Peace Wapiti|Red Deer|Rocky Mountain House|Calgary Olympic Oval|Grande Prairie',
+  BC:'British Columbia|Colombie-Britannique|Burnaby|Dawson Creek|Esquimalt|Fort St. James Falcons|Fort St. John|Fort St. John Recreation and Speed Skating Club|Kamloops|Kamloops Long Blades|Kelowna|Langley Blades|Mackenzie Thunderbirds|Matsqui Blades|Mission Racers|Port Coquitlam|Port Coquitlam Lightning|Prince George Blizzard|Richmond Olympic Oval|Richmond Rockets|Ridge Meadows|Ridge Meadows Racers|Salmon Arm Ice Breakers|Sardis Fliers|Tri-City Lightning|Vancouver|Vanderhoof Clippers|Vernon|Williams Lake',
+  MB:'Manitoba|Central Speed Skating Club-Manitoba|Central Speed Skating Club-Portage|Eastman|Interlake|Shilo|Westman|Winnipeg|Winnipeg Central|River Heights St James',
+  NB:'New Brunswick|Nouveau-Brunswick|Fredericton|Saint John|Codiac|Codiac Cyclones|Restigouche Comets|St Croix Blades|Hampton|Caraquet',
+  NL:'Newfoundland|Newfoundland and Labrador|Newfoundland & Labrador|Terre-Neuve-et-Labrador',
+  NS:'Nova Scotia|Nouvelle Écosse|Annapolis Valley|Cobequid|Dartmouth|Dartmouth Crossing Speed Skate Club|Halifax|Halifax Regional|North Side Blades|Nova Scotia Masters|Southwest Nova|Speedy Kids',
+  NT:'Northwest Territories|Territoires du Nord-Ouest|NWT|Yellowknife|Hay River|Fort Simpson|Inuvik',
+  NU:'Nunavut|Iqaluit',
+  ON:'Ontario|Barrie|Brampton|Cambridge|Durham|Gloucester|Gloucester Concordes|Hamilton|Kawartha|Kingston|Kitchener Waterloo|KW Sertoma|London|Markham|Milton|Newmarket|Oakville|Ottawa|Ottawa Pacers|Quinte|Richmond Hill|St Lawrence|Sudbury|Toronto',
+  PE:'Prince Edward Island|Île-du-Prince-Édouard|PEI|SSPEI|Speed Skate PEI',
+  QC:'Québec|Alma|Amqui|Baie-Comeau|Châteauguay|Chicoutimi|CRCP-Laval|CPVVQ|Dolbeau|Drummondville|Gaspé|Gatineau|Jonquière|La Baie|La Mitis|Lévis|Longueuil|Matane|Mercier-Hochelaga-Maisonneuve|Mirabel St-Jérôme|Montréal|Montréal Ahuntsic|Montréal Centre-Sud|Montréal Gadbois|Montréal Nord|Montréal St-Michel|Pointe-aux-Trembles|Région Lanaudière|Rimouski|Rivière-du-Loup|Roberval|Rosemère|Sainte-Julie|Sherbrooke|St-Félicien|St-Hyacinthe|Ste-Julie|Trois-Lacs|Trois-Rivières|Victoriaville|Ville de Québec|Université Laval (U)|Collège de Maisonneuve (C)|Collège Montmorency (C)|Cégep de Sainte-Foy (C)|Cégep de Trois-Rivières (C)|Cégep de Sherbrooke (C)|Cégep de Chicoutimi (C)|Cégep de Lévis (C)|Cégep de Jonquière (C)|Cégep de Rimouski (C)|Cégep de Rivière-du-Loup (C)|Cégep de Saint-Hyacinthe (C)',
+  SK:'Saskatchewan|Melville|Moose Jaw|Moose Jaw Kiwanis|Moose Jaw Kinsmen|North Battleford|Prince Albert|Regina|Saskatoon|Saskatoon Lions',
+  YT:'Yukon|Whitehorse|Whitehorse Rapids',
+};
+const regionKey=s=>normalise(s).replace(/\s+(?:speed ?skating(?: club)?|ssc)$/,'');
+const regions=new Map();
+for(const [province,labels] of Object.entries(affiliations)){
+  for(const label of [province,...labels.split('|')])regions.set(regionKey(label),province);
 }
+export function provinceOf(club){return regions.get(regionKey(club))||'';}
 
 // A competition class is evidence for that event only. Division numbers are not ages.
 export function ageClass(group=''){

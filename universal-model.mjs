@@ -1,5 +1,6 @@
 import {normalise,displayName,compareActivity,nameScore} from './athlete-model.mjs?v=activity1';
 
+import {provinceOf} from './explore-model.mjs';
 const provinces = {
   AB:'Alberta', BC:'British Columbia Colombie Britannique', MB:'Manitoba', NB:'New Brunswick Nouveau Brunswick',
   NL:'Newfoundland Labrador Terre Neuve', NS:'Nova Scotia Nouvelle Écosse', NT:'Northwest Territories',
@@ -17,7 +18,10 @@ export function recentWith(list,query) {
   return key ? [query.trim(),...list.filter(x=>queryKey(x)!==key)].slice(0,10) : list;
 }
 const fields=(...parts)=>normalise(parts.filter(Boolean).join(' '));
-const region=p=>fields(p,provinces[p]);
+const region=p=>{
+  const province=provinceOf(p);
+  return fields(p,province,provinces[province]);
+};
 function competition(meet, archived) {
   const title=normalise(meet.name);
   return {meet,archived,title,terms:fields(title,meet.location,meet.place,region(meet.province),meet.date,

@@ -30,7 +30,7 @@ import {
 
   prefs,
 } from './ui.mjs';
-import { compareActivity, sortedRaces, searchPeople, personalBests, graphTypes } from './athlete-model.mjs?v=activity1';
+import { normalise, compareActivity, sortedRaces, searchPeople, personalBests, graphTypes } from './athlete-model.mjs?v=activity1';
 import { mountChart } from './chart.mjs';
 import { videoRows } from './race-video.mjs';
 
@@ -39,7 +39,7 @@ export function athleteRow(person, q = '') {
   const info = text(person.club || person.clubs?.join(' / '), meet);
   return `<a class="list-link athlete-row" href="${esc(profileLink(person.id, q))}" data-focus="skater-${esc(person.id)}">${avatar(person)}
       <span class="grow"><strong>${esc(humanName(person))}</strong>${info ? `<small>${esc(info)}</small>` : ''}</span>
-      <span class="secondary-text">${Number(person.count) || 0} ${t('races', 'courses', '场比赛')}</span>${icon('chevron-right', 18)}</a>`;
+      <span class="secondary-text">${Number(person.count) || 0} ${t('results', 'résultats', '项成绩')}</span>${icon('chevron-right', 18)}</a>`;
 }
 
 import {profileAvatar, editAvatar} from './avatar.mjs';
@@ -165,6 +165,13 @@ export async function profileView(root, { path, params }, signal, personal=null)
   const previous = history.state?.parent || '';
   const fallback = q ? url('#/skaters', { q }) : '#/skaters';
   const subtitle = text(person.club || person.clubs?.join(' / '), person.scope_meet, shortDate(person.scope_date));
+  const key=normalise(name);
+  const related=people.filter(p=>p.id!==person.id&&normalise(humanName(p))===key)
+    .sort((a,b)=>compareActivity(a,b,catalogue.activity)||b.count-a.count);
+  const relatedList=related.length ? `<details class="panel inset">
+    <summary>${t('Other profiles with this name','Autres profils du même nom','其他同名档案')} (${related.length})</summary>
+    <p class="line-note">${t('These results are kept separate because the records may belong to different skaters.', 'Ces résultats sont séparés, car ils peuvent appartenir à des athlètes différents.', '这些成绩可能属于不同的运动员，因此分开列出。')}</p>
+    ${related.map(p=>athleteRow(p,name)).join('')}</details>` : '';
   const bestRows = bests.map(
     (
       r,
@@ -182,9 +189,10 @@ export async function profileView(root, { path, params }, signal, personal=null)
     `}
     <div class="profile-top"><section id="performance-chart" class="panel chart" aria-labelledby="performance-title"></section>
       <section class="panel bests"><div class="row-heading"><h2>${t('Personal bests', 'Records personnels', '个人最佳')}</h2>${icon('medal', 20)}</div>
-      <div class="best-list">${bestRows.slice(0, 4).join('') || `<p>${t('No valid times yet.', 'Aucun temps valide.', '暂无有效成绩。')}</p>`}${bestRows.length > 4 ? `<details><summary>${t('More distances', 'Autres distances', '更多距离')} (+${bestRows.length - 4})</summary>${bestRows.slice(4).join('')}</details>` : ''}</div>
+      <div class="best-list">${bestRows.slice(0, 4).join('') || `<p>${rows.some(r=>r.format==='summary') ? t('Distance summaries appear below. Personal bests use individual result sheets.', 'Les sommaires figurent ci-dessous. Les records exigent des résultats individuels.', '按距离汇总的成绩见下方。个人最佳仅采用个人项目成绩单。') : t('No valid times yet.', 'Aucun temps valide.', '暂无有效成绩。')}</p>`}${bestRows.length > 4 ? `<details><summary>${t('More distances', 'Autres distances', '更多距离')} (+${bestRows.length - 4})</summary>${bestRows.slice(4).join('')}</details>` : ''}</div>
       <p class="small">${t('Fastest saved times. Track and timing conditions may differ.', 'Meilleurs temps enregistrés. Les conditions et le chronométrage peuvent varier.', '仅统计本地已收录成绩。赛道与计时条件可能有所不同。')}</p></section></div>
     ${personal?.milestones||''}
+    ${relatedList}
     ${historySection(rows, person, params)}
     <p class="source-note small">${esc(text(t('Results last updated', 'Dernière mise à jour des résultats', '成绩更新时间'), stamp(catalogue.updated)))}</p>
     </article>`;
@@ -234,7 +242,7 @@ export async function profileView(root, { path, params }, signal, personal=null)
         return `<div class="history-line">
         <a href="${esc(link)}" class="history-main" data-focus="h-${esc(row.event_id)}-${esc(row.race_id)}">
         <span class="history-distance"><strong>${esc(row.distance)} m</strong><small>${disc(row.discipline)}</small></span>
-        <span class="grow"><strong>${esc(row.event_name)}</strong><small>${esc(text(raceDateText(row), roundName(row.round)))}</small></span>
+        <span class="grow"><strong>${esc(row.event_name)}</strong><small>${esc(text(raceDateText(row), row.format==='summary' ? t('Distance summary','Sommaire par distance','按距离汇总') : roundName(row.round)))}</small></span>
         <span class="history-score"><b class="numeric">${esc(result.main)}</b><small>${esc(result.detail)}</small></span>
         ${icon('chevron-right', 17)}</a>
         ${hasVideo ? `<a class="video-shortcut" href="${esc(raceLink(row, person.id, { watch: 1 }))}" data-focus="v-${esc(row.event_id)}-${esc(row.race_id)}">${icon('circle-play', 18)}<span>${row.replay.verification === 'screen' ? t('Watch', 'Voir', '播放') : t('Unverified video', 'Vidéo non vérifiée', '未核实视频')}</span></a>` : ''}

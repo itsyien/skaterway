@@ -116,7 +116,7 @@ const syncLabel = (job) =>
     : t('Opening Sportity…', 'Ouverture de Sportity…', '正在打开 Sportity…');
 const fullName = (p) => displayName(p.name);
 const bib = (p) => (p.bib ? '#' + p.bib : '');
-const raceLinkLabel = (r) => t('Race ', 'Course ', '场次 ') + r.label;
+const raceLinkLabel = (r) => r.format==='summary' ? t('Results by distance','Résultats par distance','按距离汇总的成绩') : t('Race ', 'Course ', '场次 ') + r.label;
 const fieldSig = (r) => text(briefFor(r), detailsFor(r));
 const currentMeet = (day) => (day?.meetId ? byMeet.get(day.meetId) : null);
 
@@ -136,11 +136,12 @@ function newestRace(a,b){
   return raceNumbers.compare(b.label||'',a.label||'');
 }
 const raceCount=n=>t(n===1?'1 race':n+' races',n===1?'1 course':n+' courses',n+' 场比赛');
+const resultCount=n=>t(n+' results',n+' résultats',n+' 项成绩');
 const newestLabel=()=>t('Newest first','Plus récentes en premier','最新场次在前');
 function athleteHeat(r,person,href,discipline,day){
   const title=discipline==='LT'&&r.label?r.label:
     text(r.distance&&r.distance+' m',roundName(r.stage||r.round))||groupLabel(r.group)||dayTitle();
-  const label=r.label&&r.label!==title?raceLinkLabel(r):'';
+  const label=r.format==='summary'||r.label&&r.label!==title?raceLinkLabel(r):'';
   const start=r.status==='start';
   const date=r.date_precision==='event'?'':shortDate(r.date);
   const detail=text(date,day&&fresh(day)&&clockFor(r)&&r.time,label,!label&&r.group&&groupLabel(r.group));
@@ -175,7 +176,7 @@ async function profileHeats(root,athlete,signal){
     const r=rows[0];
     return `<details class="finder-meet" data-event="${esc(r.event_id)}" ${i?'':'open'}>
       <summary><span class="grow"><strong>${esc(r.event_name)}</strong>
-      <small>${esc(text(range(r.event_date,r.event_end_date),raceCount(rows.length)))}</small></span>${icon('chevron-down',18)}</summary>
+      <small>${esc(text(range(r.event_date,r.event_end_date),rows.every(x=>x.format==='summary')?resultCount(rows.length):raceCount(rows.length)))}</small></span>${icon('chevron-down',18)}</summary>
       <div class="finder-list">${rows.map(r=>athleteHeat(r,r,raceLink(r,athlete.id),r.discipline)).join('')}</div>
     </details>`;
   });
@@ -202,7 +203,7 @@ function meetPicker(root,skater){
     const tokens=normalise(input.value).split(' ');
     const hits=meets.filter(m=>tokens.every(q=>normalise(text(m.name,m.location,m.province,m.date,m.discipline)).includes(q)));
     list.innerHTML=hits.slice(0,limit).map(m=>finderRow(url('#/race',{event:m.id,skater}),m.name,
-      text(range(m.date,m.end_date),m.location,m.province,m.race_count&&raceCount(m.race_count),m.has_starts&&startTitle()),m.id)).join('')||
+      text(range(m.date,m.end_date),m.location,m.province,m.race_count&&(m.summary_only?resultCount(m.race_count):raceCount(m.race_count)),m.has_starts&&startTitle()),m.id)).join('')||
       `<p role="status">${t('No matching competitions','Aucune compétition trouvée','未找到相关赛事')}</p>`;
     more.hidden=hits.length<=limit;
   }

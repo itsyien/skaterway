@@ -70,12 +70,12 @@ const raceOrder = (a, b) =>
   a.id.localeCompare(b.id);
 const clockGap = (diff, precision = 3) =>
   diff === 0 ? '±0' : (diff > 0 ? '+' : '−') + (Math.abs(diff) / 1000).toFixed(precision);
-export function board(entries, focus) {
-  const first = entries.find((row) => Number(row.rank) === 1 && hasValidTime(row));
+export function board(entries, focus, summary = false) {
+  const first = !summary && entries.find((row) => Number(row.rank) === 1 && hasValidTime(row));
   return `<table class="standings"><thead><tr>
     <th scope="col">${t('Pl.', 'Rg', '名次')}</th>
     <th scope="col">${t('Skater', 'Patineur', '运动员')}</th><th scope="col" class="align-end">${t('Time', 'Temps', '用时')}</th>
-    <th scope="col" class="align-end gap-col">${t('Gap', 'Écart', '差距')}</th>
+    <th scope="col" class="align-end gap-col"${summary ? ' hidden' : ''}>${t('Gap', 'Écart', '差距')}</th>
     </tr></thead><tbody>${entries
       .map((row, i) => {
         const valid = hasValidTime(row),
@@ -92,7 +92,7 @@ export function board(entries, focus) {
         <th scope="row"><span class="entrant">${link ? `<a class="inline-link" href="${esc(profileLink(row.athlete_id))}" data-focus="entrant-${i}">${name}</a>` : name}${selected ? `<span class="sr-only"> ${t('Selected', 'Sélection', '已选中')}</span>` : ''}</span>
         ${row.club ? `<small>${esc(row.club)}</small>` : ''}</th>
         <td class="align-end"><span class="${valid || result.timedStatus ? 'numeric' : 'result-code'}">${esc(result.main)}</span>${valid ? '' : `<small>${esc(result.detail)}</small>`}</td>
-        <td class="align-end gap-col">${esc(gap)}</td></tr>`;
+        <td class="align-end gap-col"${summary ? ' hidden' : ''}>${esc(gap)}</td></tr>`;
       })
       .join('')}</tbody></table>`;
 }
@@ -225,7 +225,7 @@ export async function raceView(root, { path, params }, signal) {
       r.track && r.track !== 'unknown' ? r.track.replace(/m$/, ' m') : '',
     ),
   );
-  const source = r.source || m.source;
+  const summary = r.format === 'summary', source = selected?.source || r.source || m.source;
   const parent = history.state?.parent || '';
   document.title = title + ' · ' + m.name + ' · Skaterway';
   const fallback = selected ? profileLink(chosen) : meetLink(m.id, true);
@@ -250,25 +250,25 @@ export async function raceView(root, { path, params }, signal) {
     <div class="race-heading"><div class="grow">
       <a class="kicker venue-link" href="${esc(meetLink(m.id, true))}">${esc(m.name)}${icon('chevron-right', 17)}</a>
       <h1 tabindex="-1">${esc(title)}</h1><div class="race-context">${context}</div>
-      ${lt?'':m.rev?'<span class="sw-code">'+esc(syncedTitle(r.label))+'</span>':`<details class="code-detail"><summary>${t('Race code','Code de course','场次代码')}</summary>${esc(r.label)}</details>`}
+      ${lt||summary?'':m.rev?'<span class="sw-code">'+esc(syncedTitle(r.label))+'</span>':`<details class="code-detail"><summary>${t('Race code','Code de course','场次代码')}</summary>${esc(r.label)}</details>`}
       <div class="metadata"><span>${icon('map-pin', 16)} ${esc(text(m.location, m.province, disc(m.discipline)))}</span><span>${icon('calendar-days', 16)}${esc(date)}</span></div>
     </div>${raceShortcuts(r, m.id)}</div>
     ${syncStrip(m,r)}
     <div class="race-content stack-lg">
       <div class="stack-lg">
         <section class="panel">
-          <div class="section-line inset"><h2>${lt ? t('Group standings', 'Classement du groupe', '分组排名') : t('Race results', 'Résultats', '本场成绩')}</h2>
+          <div class="section-line inset"><h2>${summary ? t('Results by distance','Résultats par distance','按距离汇总的成绩') : lt ? t('Group standings', 'Classement du groupe', '分组排名') : t('Race results', 'Résultats', '本场成绩')}</h2>
               ${external(source, r.source ? t('Source sheet', 'Feuille source', '原始成绩单') : t('Organizer', 'Organisateur', '主办方'))}</div>
-          ${lt ? `<p class="inset line-note">${t('These skaters are in the same standings. They may have skated in different pairs.', 'Ces patineurs figurent au même classement et peuvent avoir couru dans des paires différentes.', '以下是同组排名，选手可能分属不同出发组。')}</p>` : ''}
-          ${board(r.entries, chosen)}
+          ${summary ? `<p class="inset line-note">${t("These results can include different heats. Any places shown are from the organizer’s results.", "Ces résultats peuvent regrouper plusieurs courses. Les places affichées proviennent des résultats de l’organisateur.", "此处可能包含不同场次，名次来自主办方的成绩单。")}</p>` : lt ? `<p class="inset line-note">${t('These skaters are in the same standings. They may have skated in different pairs.', 'Ces patineurs figurent au même classement et peuvent avoir couru dans des paires différentes.', '以下是同组排名，选手可能分属不同出发组。')}</p>` : ''}
+          ${board(summary && selected ? [selected, ...r.entries.filter(x=>x!==selected)] : r.entries, chosen, summary)}
         </section>
         <section id="lap-section" class="panel inset"></section>
       </div>
       <details class="race-more panel">
         <summary>${t('More race details','Plus de détails sur la course','更多比赛详情')}${icon('chevron-down',19)}</summary>
         <div class="stack-lg inset">
-        ${finishPanel(r.entries, selected)}
-        ${m.rev&&!r.replay?'':recording(m, r)}
+        ${summary ? '' : finishPanel(r.entries, selected)}
+        ${summary||m.rev&&!r.replay?'':recording(m, r)}
         ${
           others.length
             ? `<section class="panel">
@@ -289,6 +289,7 @@ export async function raceView(root, { path, params }, signal) {
     </div>
   </article>`;
   jumps(root);
+  if (summary) { $('#lap-section',root).hidden = true; return; }
   mountSplits($('#lap-section', root), r, chosen);
   wireRecording(root, m, r, signal);
   wireSuggestions(root,m,r,signal).catch(()=>{});
@@ -487,12 +488,12 @@ export async function eventView(root, { path, params }, signal) {
       .filter((o) => o.matched.length > 0);
     $('.filter-summary [role=status]', root).textContent = query.invalid
       ? invalidRange()
-      : t(list.length + ' races', list.length + ' courses', list.length + ' 场比赛');
+      : races.every(r=>r.format==='summary') ? t(list.length+' result sheets',list.length+' feuilles de résultats',list.length+' 份成绩单') : t(list.length + ' races', list.length + ' courses', list.length + ' 场比赛');
     rows.innerHTML = list.length
       ? `<div class="panel">${list
           .map(({ r, matched }) => {
             const selected = query.active && matched.length === 1 ? matched[0].athlete_id : '';
-            const winner = !query.active
+            const winner = !query.active && r.format !== 'summary'
               ? r.entries.find((row) => Number(row.rank) === 1 && hasValidTime(row))
               : null;
             const subtitle = query.active
@@ -505,7 +506,7 @@ export async function eventView(root, { path, params }, signal) {
             return `<div class="result-row">
         <a class="history-main" data-focus="archive-${esc(r.id)}" href="${esc(archivedLink(m, r, selected))}">
         <span class="race-no">${esc(title)}</span><span class="grow"><strong>${esc(text(roundName(r.round), groupLabel(r.group)) || disc(m.discipline))}</strong>
-        <small>${esc(text(shortDate(r.date), r.program ? t('Program ', 'Programme ', '赛程 ') + r.program : '', subtitle))}</small></span>
+        <small>${esc(text(r.date_precision==='event' ? '' : shortDate(r.date), r.program ? t('Program ', 'Programme ', '赛程 ') + r.program : '', subtitle))}</small></span>
         <span class="counter">${icon('users', 14)}${r.entries.length}</span>${icon('chevron-right', 16)}</a>
         ${
           r.marker ? jumpLink(r) : replayClip(r.replay)

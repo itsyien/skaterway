@@ -40,7 +40,7 @@ let pending,built=-1;
 async function load() {
   const hash=catalogue.search_sha256;
   if(!/^[a-z0-9-]+$/.test(catalogue.generation)||!/^[a-f0-9]{64}$/.test(hash)) throw Error('Missing search index');
-  const response=await fetch('athlete-data/'+catalogue.generation+'/search-'+hash+'.bin',{signal:AbortSignal.timeout(12000)});
+  const response=await fetch('athlete-data/'+catalogue.generation+'/search-'+hash+'.bin',{signal:AbortSignal.timeout(25000)});
   if(!response.ok) throw Error('Search unavailable');
   const bytes=await response.arrayBuffer();
   const digest=await crypto.subtle.digest('SHA-256',bytes);
@@ -92,7 +92,7 @@ function row(kind,data,q,id,compact) {
     const {race:r,meet:m}=data.item||data;
     const entry=data.entry;
     const person=entry?.skater.person;
-    const race=m.discipline==='LT'?text(r.label,roundName(r.round)):text(raceTitle(r.label),r.distance && r.distance+' m',roundName(r.round));
+    const race=m.discipline==='LT'||r.format==='summary'?text(r.label,roundName(r.round)):text(raceTitle(r.label),r.distance && r.distance+' m',roundName(r.round));
     const link={event_id:m.id,race_id:r.id};
     href=raceLink(link,person?.id);
     title=person?humanName(person):race;
@@ -215,15 +215,22 @@ export function bindSearch() {
     timer=setTimeout(async()=>{
       popup.hidden=false;
       size();
-      const wait=setTimeout(()=>{if(request===sequence) popup.innerHTML=loading();},180);
+      const wait=setTimeout(()=>{
+        if(request!==sequence)return;
+        // The photo directory is ready before the larger race archive finishes downloading.
+        const quick=matches(buildIndex(people,[],[],[],catalogue.activity),q);
+        popup.innerHTML=sections(quick,q,'all',2,true)+loading();
+      },180);
       const {groups,warning}=await search(q);
       clearTimeout(wait);
       if(request!==sequence) return;
+      const focused=popup.contains(document.activeElement)?document.activeElement.getAttribute('data-focus'):'';
       const rows=sections(groups,q,'all',2,true);
       $('#us-announcement').textContent=rows?Object.entries(groups).filter(([,items])=>items.length)
         .map(([key,items])=>names()[key]+' '+items.length).join(', '):noMatch();
       popup.innerHTML=warning+(rows||'<p class="us-note" role="status">'+noMatch()+'. '+hint()+'</p>')+
         `<a class="us-all" href="${esc(searchURL(q))}">${t('View all results for','Tous les résultats pour','查看全部结果')} “${esc(q)}” ${icon('arrow-right',17)}</a>`;
+      if(focused)popup.querySelector('[data-focus="'+CSS.escape(focused)+'"]')?.focus({preventScroll:true});
     },150);
   }
   form.onsubmit=e=>{
