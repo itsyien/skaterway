@@ -151,6 +151,25 @@ function historySection(rows, person, params) {
       </div></div>
       <div id="history-items"></div></section>`;
 }
+function personalBestList(bests, rows, id) {
+  const disciplines = ['ST','LT'];
+  const row = (discipline, distance, best) => {
+    const title = `<span><strong>${distance} m</strong><small>${disc(discipline)}</small></span>`;
+    if (!best) return `<div class="best-row best-missing" data-track="${discipline}">${title}<span>${t('No time','Aucun temps','暂无成绩')}</span></div>`;
+    return `<a class="best-row" data-track="${discipline}" href="${esc(raceLink(best,id))}" data-focus="best-${discipline}-${distance}">
+      ${title}<span class="numeric">${formatTime(best.time_ms)}</span>${icon('chevron-right',16)}</a>`;
+  };
+  const featured = disciplines.map(d => row(d,500,bests.find(r=>r.discipline===d && Number(r.distance)===500)));
+  const other = disciplines.flatMap(d=>bests.filter(r=>r.discipline===d && Number(r.distance)!==500));
+  const expanded = history.state?.bestDistances === id;
+  const more = other.length ? `<details${expanded?' open':''}><summary>${t('Other distances','Autres distances','其他距离')} (${other.length})</summary>
+    ${other.map(r=>row(r.discipline,Number(r.distance),r)).join('')}</details>` : '';
+  const note = !bests.length && rows.some(r=>r.format==='summary')
+    ? t('Personal bests require individual race results. Distance summaries are in the race history.', 'Les records exigent des résultats individuels. Les sommaires figurent dans l’historique.', '个人最佳仅采用个人项目成绩单。按距离汇总的成绩见比赛记录。')
+    : t('Fastest recorded times. Track and timing conditions may differ.', 'Meilleurs temps enregistrés. Les conditions et le chronométrage peuvent varier.', '采用已收录的最快有效成绩。赛道与计时条件可能有所不同。');
+  return `<div class="best-list">${featured.join('')}${more}</div><p class="small">${note}</p>`;
+}
+
 export async function profileView(root, { path, params }, signal, personal=null) {
   const person = byId.get(path[1]),
     q = params.get('q') || '';
@@ -172,13 +191,6 @@ export async function profileView(root, { path, params }, signal, personal=null)
     <summary>${t('Other profiles with this name','Autres profils du même nom','其他同名档案')} (${related.length})</summary>
     <p class="line-note">${t('These results are kept separate because the records may belong to different skaters.', 'Ces résultats sont séparés, car ils peuvent appartenir à des athlètes différents.', '这些成绩可能属于不同的运动员，因此分开列出。')}</p>
     ${related.map(p=>athleteRow(p,name)).join('')}</details>` : '';
-  const bestRows = bests.map(
-    (
-      r,
-    ) => `<a class="best-row" href="${esc(raceLink(r, person.id))}" data-focus="best-${esc(r.discipline)}-${r.distance}">
-      <span><strong>${r.distance} m</strong><small>${disc(r.discipline)}</small></span>
-      <span class="numeric">${formatTime(r.time_ms)}</span>${icon('chevron-right', 16)}</a>`,
-  );
   root.innerHTML = `<article class="wrap page profile">
     ${personal ? personal.heading : `${back(previous.startsWith('#/rankings') ? t('Rankings','Classements','排名') : previous.startsWith('#/compare') ? t('Compare','Comparer','对比') : previous.startsWith('#/race/') ? t('Back to race', 'Retour à la course', '返回比赛') : previous.startsWith('#/day/') ? t('Racing Tools', 'Outils de course', '比赛工具') : q ? t('Search results', 'Résultats de recherche', '搜索结果') : t('Skaters', 'Patineurs', '运动员'), fallback)}
     <div class="identity">${profileAvatar(person)}<div class="grow"><h1 tabindex="-1">${esc(name)}</h1>
@@ -189,13 +201,16 @@ export async function profileView(root, { path, params }, signal, personal=null)
     `}
     <div class="profile-top"><section id="performance-chart" class="panel chart" aria-labelledby="performance-title"></section>
       <section class="panel bests"><div class="row-heading"><h2>${t('Personal bests', 'Records personnels', '个人最佳')}</h2>${icon('medal', 20)}</div>
-      <div class="best-list">${bestRows.slice(0, 4).join('') || `<p>${rows.some(r=>r.format==='summary') ? t('Distance summaries appear below. Personal bests use individual result sheets.', 'Les sommaires figurent ci-dessous. Les records exigent des résultats individuels.', '按距离汇总的成绩见下方。个人最佳仅采用个人项目成绩单。') : t('No valid times yet.', 'Aucun temps valide.', '暂无有效成绩。')}</p>`}${bestRows.length > 4 ? `<details><summary>${t('More distances', 'Autres distances', '更多距离')} (+${bestRows.length - 4})</summary>${bestRows.slice(4).join('')}</details>` : ''}</div>
-      <p class="small">${t('Fastest saved times. Track and timing conditions may differ.', 'Meilleurs temps enregistrés. Les conditions et le chronométrage peuvent varier.', '仅统计本地已收录成绩。赛道与计时条件可能有所不同。')}</p></section></div>
+      ${personalBestList(bests,rows,person.id)}</section></div>
     ${personal?.milestones||''}
     ${relatedList}
     ${historySection(rows, person, params)}
     <p class="source-note small">${esc(text(t('Results last updated', 'Dernière mise à jour des résultats', '成绩更新时间'), stamp(catalogue.updated)))}</p>
     </article>`;
+  const distances = $('.best-list details',root);
+  if(distances) distances.ontoggle=()=>{
+    if(!signal.aborted && distances.isConnected) updateState({bestDistances:distances.open ? person.id : null});
+  };
   if(!personal){
     bindFollow(root,person.id);
     const edit=$('[data-edit-avatar]',root);

@@ -16,13 +16,48 @@ function person(row){
   const p={id:row.id,name:row.name,club:row.club||'',clubs:row.club?[row.club]:[],count:1,slug:row.id};
   env.byId.set(p.id,p);env.people.push(p);
 }
+// Only a timed result for the same athlete, distance and explicitly matched
+// competition can displace a distance sheet. Keep unmatched summary rows.
+const summaries=new Map([
+  ['ssc-dba8c03a08d1022b','sso-sheet-109'],
+  ['ssc-1ecac705f72f0c39','bc-sheet-3744'],
+  ['ssc-708f9ca8c5bc1a8a','sso-sheet-64'],
+  ['ssc-04a6220349133490','sso-sheet-51'],
+  ['ssc-f9c36bba0c425886','sso-sheet-34'],
+  ['ssc-007d9fb284a9eb4e','sso-sheet-18'],
+  ['ssc-b96aeee4287e62fa','bc-sheet-3711'],
+  ['ssc-1703e8822e14f4e9','bc-sheet-3470'],
+  ['st-8c3623d4a2a5b81722','bc-sheet-3377'],
+  ['st-dfcedac910cef882b3','bc-sheet-3367'],
+  ['pei-e5a79d741d945542','bc-sheet-3189'],
+  ['pei-95eb8b3ca25b1530','bc-sheet-3095']
+]);
+function summaryFilter(){
+  const covered=new Set();
+  return {
+    add(event,athlete,dist,ms,status,suspect){
+      if(summaries.has(event)&&Number.isFinite(ms)&&ms>0&&!suspect&&(!status||/^(OK|FIN|FINISHED|VALID)$/i.test(status)))
+        covered.add([summaries.get(event),athlete,dist,ms].join('/'));
+    },
+    hides(event,athlete,dist,ms){return covered.has([event,athlete,dist,ms].join('/'))}
+  };
+}
+const savedCounts=new Map();
 function updateMeet(e){
   if(!idOk(e.id)||!e.name||!e.date||!e.end_date||!['ST','LT'].includes(e.discipline))return;
   try{new Intl.DateTimeFormat('en',{timeZone:e.timezone})}catch{e.timezone='America/Toronto'}
   byEvent.set(e.id,e);
   const previous=env.archive.find(m=>m.id===e.id);
-  const stored={...previous,...e,race_count:Math.max(e.race_count||0,previous?.race_count||0),
-    distances:previous?.distances||e.distances||[],video_count:previous?.video_count||0};
+  if(!savedCounts.has(e.id))savedCounts.set(e.id,previous?.race_count||0);
+  const base=savedCounts.get(e.id);
+  const additions=['st-951d66357fe9b27363','st-2141151c59c9216e43'].includes(e.id);
+  const count=additions?base+(e.race_count||0):Math.max(e.race_count||0,base);
+  const distances=[...new Set([...(previous?.distances||[]),...(e.distances||[])])];
+  if(e.id==='st-951d66357fe9b27363'&&e.race_count>=5&&!distances.includes(1500))distances.push(1500);
+  const stored={...previous,...e,race_count:count,distances,video_count:previous?.video_count||0};
+  if(base&&e.rev<=1725)for(const field of ['name','date','end_date','location','coverage','source']){
+    if(previous[field])stored[field]=previous[field];
+  }
   if(!stored.race_count&&stored.coverage==='listed')stored.waiting=true;
   else delete stored.waiting;
   if(previous)Object.assign(previous,stored);
@@ -145,7 +180,11 @@ export async function profileData(id,base){
   let rows;
   try{rows=await read('profile',{id})}catch{if(base)return base;throw Error('Profile unavailable')}
   if(!Array.isArray(rows)||!rows.length){if(base)return base;throw Error('Missing skater')}
-  const map=new Map((base?.results||[]).map(row=>[row.event_id+'/'+row.race_id,row]));
+  const covered=summaryFilter();
+  for(const r of rows)covered.add(r.event_id,id,r.distance,r.time_ms,r.status,r.suspect);
+  const map=new Map((base?.results||[])
+    .filter(r=>r.format!=='summary'||!covered.hides(r.event_id,id,r.distance,r.time_ms))
+    .map(row=>[row.event_id+'/'+row.race_id,row]));
   for(const row of rows){const k=row.event_id+'/'+row.race_id;map.set(k,{...map.get(k),...row})}
   const joined={...base,id,results:[...map.values()].sort((a,b)=>String(b.date||b.event_date).localeCompare(String(a.date||a.event_date)))};
   if(profiles.size>=50)profiles.clear();
@@ -158,7 +197,7 @@ const compact=new Map();
 export let searchBehind=false;
 function cacheDB(){
   return new Promise((resolve,reject)=>{
-    const req=indexedDB.open('skaterway-public-results-v1',1);
+    const req=indexedDB.open('skaterway-public-results-v2',1);
     req.onupgradeneeded=()=>req.result.createObjectStore('heats');
     req.onsuccess=()=>resolve(req.result);
     req.onerror=req.onblocked=()=>reject(Error('Storage unavailable'));
@@ -182,10 +221,26 @@ function validRow(r){
   return Number.isSafeInteger(r?.v)&&idOk(r.id)&&idOk(r.event_id)&&Array.isArray(r.entries)&&
     r.entries.length>0&&r.entries.every(x=>Array.isArray(x)&&idOk(x[0])&&typeof x[7]==='string');
 }
+// This bounded supplement comes from the same public search RPC. Check
+// its integrity and each row before advancing past the archive revision.
+async function seedArchive(){
+  if(cursor<1725)return;
+  const response=await fetch('sync-1725.bin',{signal:AbortSignal.timeout(12000)});
+  if(!response.ok)return;
+  const bytes=await response.arrayBuffer();
+  const digest=await crypto.subtle.digest('SHA-256',bytes);
+  if(Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')!=='e68c0f0a77adf241eb735228223aeda46da12b1e1345db3959f8557a2301d09d')return;
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const {rows,until}=await new Response(stream).json();
+  if(until!==1725||rows.length!==8371||!rows.every(r=>validRow(r)&&r.v<=until&&byEvent.get(r.event_id)?.rev>=r.v))return;
+  for(const r of rows)compact.set(r.event_id+'/'+r.id,r);
+  indexed=until;
+}
 async function advance(){
   await initialFeed;
   if(!cacheLoaded){
     cacheLoaded=true;
+    try{await seedArchive()}catch{} // Network, integrity or decoding failure falls back to public pagination.
     try{
       for(const r of await stored()){
         if(validRow(r)&&byEvent.get(r.event_id)?.rev>=r.v)compact.set(r.event_id+'/'+r.id,r);
@@ -260,7 +315,14 @@ export async function cachedRaces(rows){
     if(!grouped.has(r.event_id))grouped.set(r.event_id,[]);
     grouped.get(r.event_id).push(r);
   };
-  for(const r of rows)if(!newRows.has(r.event_id+'/'+(r.race_id||r.id)))add(r);
+  const covered=summaryFilter();
+  for(const r of newRows.values())if(summaries.has(r.event_id))for(const [who,,,ms,,status,suspect] of r.entries)
+    covered.add(r.event_id,who,r.distance,ms,status,suspect);
+  for(const r of rows)if(!newRows.has(r.event_id+'/'+(r.race_id||r.id))){
+    if(r.format!=='summary'){add(r);continue}
+    const entries=r.entries.filter(([who,,,ms])=>!covered.hides(r.event_id,who,r.distance,ms));
+    if(entries.length)add({...r,entries});
+  }
   for(const r of newRows.values()){add(r);changed.add(r.event_id)}
   const order=new Intl.Collator('en',{numeric:true,sensitivity:'base'});
   for(const key of changed)grouped.get(key).sort((a,b)=>order.compare(a.label,b.label));
