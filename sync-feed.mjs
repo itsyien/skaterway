@@ -165,6 +165,9 @@ export async function eventData(id,base) {
         all.set(row.id,row);
       }
       const joined={...before,...e,races:[...all.values()]};
+      if(before?.races?.length&&e.rev<=1725)for(const field of ['name','date','end_date','location','coverage','source']){
+        if(before[field])joined[field]=before[field];
+      }
       if(records.size>=25)records.delete(records.keys().next().value);
       records.set(id,joined);
       return joined;
@@ -197,7 +200,7 @@ const compact=new Map();
 export let searchBehind=false;
 function cacheDB(){
   return new Promise((resolve,reject)=>{
-    const req=indexedDB.open('skaterway-public-results-v2',1);
+    const req=indexedDB.open('skaterway-public-results-v3',1);
     req.onupgradeneeded=()=>req.result.createObjectStore('heats');
     req.onsuccess=()=>resolve(req.result);
     req.onerror=req.onblocked=()=>reject(Error('Storage unavailable'));
@@ -225,11 +228,11 @@ function validRow(r){
 // its integrity and each row before advancing past the archive revision.
 async function seedArchive(){
   if(cursor<1725)return;
-  const response=await fetch('sync-1725.bin',{signal:AbortSignal.timeout(12000)});
+  const response=await fetch('sync-1725b.bin',{signal:AbortSignal.timeout(12000)});
   if(!response.ok)return;
   const bytes=await response.arrayBuffer();
   const digest=await crypto.subtle.digest('SHA-256',bytes);
-  if(Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')!=='e68c0f0a77adf241eb735228223aeda46da12b1e1345db3959f8557a2301d09d')return;
+  if(Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')!=='2ca23b56052f0928daf11de03af9f4c184fa52b61e3a41056cdc1589148075c7')return;
   const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
   const {rows,until}=await new Response(stream).json();
   if(until!==1725||rows.length!==8371||!rows.every(r=>validRow(r)&&r.v<=until&&byEvent.get(r.event_id)?.rev>=r.v))return;

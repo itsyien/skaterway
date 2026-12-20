@@ -47,6 +47,9 @@ export function personalBests(rows) {
   for(const row of rows){
     const distance=Number(row.distance), format=String(row.format || '').toLowerCase();
     if(!hasValidTime(row)||!Number.isFinite(distance)||distance<=0||!['ST','LT'].includes(row.discipline)||!['','individual','unknown'].includes(format))continue;
+    // Guard PBs even if a legacy feed omitted its placeholder flag.
+    const fastest=distance*(row.discipline==='LT'?46:distance>=777?80:65);
+    if(row.time_ms<fastest||(distance===500&&row.time_ms>350000)||[999999,3355555].includes(row.time_ms))continue;
     const key=`${row.discipline}:${distance}`, prior=groups.get(key);
     if(!prior || row.time_ms<prior.time_ms)groups.set(key,row);
   }
