@@ -53,7 +53,9 @@ async function hydratePeople(){
     fetchingPeople=false;
     if(env.people.length!==before){
       generation++;
-      if(['athlete','search','skaters'].includes(env.route().section)){rerender=true;redraw()}
+      const {section,params}=env.route();
+      const id=params.get('skater');
+      if(['athlete','search','skaters'].includes(section)||(section==='race'&&id&&env.byId.has(id))){rerender=true;redraw()}
     }
     if(needsPeople)setTimeout(hydratePeople,15000);
   }
@@ -69,17 +71,20 @@ async function tick(initial=false) {
   if(!env||busy||document.hidden)return;
   busy=true;
   try {
-    const {section,path}=env.route();
-    const watching=['race','event','meet'].includes(section);
-    if(!initial&&!watching&&Date.now()-last<55000)return;
+    const watched=['race','event','meet'];
+    if(!initial&&!watched.includes(env.route().section)&&Date.now()-last<55000)return;
     let changed=false, relevant=false, list;
     do{
       list=await read('list',{since:cursor},initial?4000:7500);
       if(!Array.isArray(list.events))return;
+      // Direct Racing Tools links use ?event=; the race detail uses /race/:id.
+      const {section,path,params}=env.route();
+      const finder=section==='race'&&!path[1]&&!['meet','board','open'].some(k=>params.has(k));
       for(const row of list.events){
         if(!Number.isSafeInteger(row.rev)||row.rev<=cursor)return;
         updateMeet(row);changed=true;cursor=row.rev;
-        if(!watching||row.id===path[1]||row.calendar_id===path[1])relevant=true;
+        if(!watched.includes(section)||row.id===path[1]||(path[1]&&row.calendar_id===path[1])||
+          (finder&&(params.get('event')===row.id||(!params.has('event')&&(row.race_count||row.has_starts)))))relevant=true;
       }
     }while(list.events.length===150);
     last=Date.now();

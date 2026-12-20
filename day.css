@@ -749,19 +749,23 @@ html:has(#alerts:not(:empty)) {
 .day-lookup h2 + #race-finder{margin-top:14px}
 .race-status{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:600}
 .race-today .list-link{padding:14px 0;gap:10px;border-radius:12px}
-.race-today .example-race{background:#f3f7fc;padding:16px;margin-top:16px}
 .race-today .list-link:hover{background:#eaf1fa}
 .race-today .list-link strong{display:block;font-size:19px}
 .race-today .list-link small{display:block;font-size:14px;color:var(--muted);margin-top:4px}
-.example-race time{white-space:nowrap}
 body:has(.day-home) #site-footer [data-pace]{display:none}
-.sample-label{display:inline-block;vertical-align:middle;margin-left:4px;color:var(--link);background:#e0ebfa;border-radius:6px;padding:4px 8px;font-size:13px;font-weight:700;white-space:nowrap}
-.race-today:empty,.day-lookup:has(.race-today:empty) #race-finder{display:none}
-.day-lookup:has(.race-today:empty) .manual-entry{border:0;margin:0;padding:0}
+.day-home #race-finder>.skater-scope{margin-top:0}
+.finder-meets:not(:empty),.finder-profile:not(:empty){margin-top:24px}
+.finder-meet>summary{display:flex;align-items:center;gap:12px;cursor:pointer;padding:14px 4px;border-bottom:1px solid var(--line)}
+.finder-meet[open]>summary .i,.finder-start[open]>summary .i{transform:rotate(180deg)}
+.finder-meet[open]>summary{background:var(--soft);padding-inline:12px;border-radius:10px;border:1px solid var(--line)}
+.finder-start>summary{cursor:pointer}
+.finder-start ul{padding-left:24px}
+.finder-score{font-weight:700;text-align:right;max-width:40%;font-variant-numeric:tabular-nums}
+.finder-list small,.finder-meet>summary small{display:block;margin-top:4px;color:var(--muted);font-weight:500;font-size:14px}
+.finder-list .list-link:hover,.finder-meet>summary:hover{background:var(--soft)}
 @media(max-width:460px){
-  .race-today .example-race{padding:12px;gap:5px}
-  .race-today .list-link small{font-size:13px}
-  .sample-label{font-size:12px;padding:4px 6px}
+  .race-today .list-link small,.finder-list small,.finder-meet>summary small{font-size:13px}
+  .finder-list .list-link{gap:8px}
 }
 #race-finder p,.manual-entry small{color:var(--muted)}
 #race-finder .search-field{margin:14px 0}

@@ -270,7 +270,7 @@ function monitoring(device){
   const age=Date.now()-Date.parse(w?.checked);
   const fresh=Number.isFinite(age)&&Math.abs(age)<180000;
   const state=fresh?t('Cloud monitor','Surveillance en ligne','云端监控'):t('Cloud check overdue','Vérification en retard','云端检查已延迟');
-  const protection=s.guard==='1.1'?t('Automatic recovery on · v1.1','Récupération automatique active · v1.1','自动恢复已开启 · v1.1'):
+  const protection=s.guard==='1.1'?t('Automatic recovery on','Récupération automatique active','自动恢复已开启'):
     t('Install Sync 1.1 on this PC for automatic stall recovery and alternate Oval feeds.', 'Installez Sync 1.1 pour relancer les tâches bloquées et utiliser les autres sources de l’Oval.', '请在这台电脑上安装 Sync 1.1，以便自动恢复停滞任务并使用速滑馆备用数据源。');
   const labels={
     offline:t('PC offline','PC hors ligne','电脑离线'),source:t('Source unavailable','Source indisponible','数据源不可用'),
@@ -282,21 +282,105 @@ function monitoring(device){
     ${s.last_recovery?`<p>${esc(s.last_recovery)}</p>`:''}
     ${(w?.issues||[]).map(i=>`<p class="sy-danger">${labels[i.kind]||'Sync'} · ${i.retry?t('Email retry pending','Nouvel envoi en attente','邮件等待重试'):i.clearing?t('Checking recovery','Vérification du rétablissement','正在验证恢复状态'):i.emailed?t('Owner alert sent','Alerte envoyée','已通知站长'):t('Alert pending','Alerte en attente','等待发送提醒')}</p>`).join('')}`;
 }
-function health(device,revision,offline) {
+const countText=v=>Number.isSafeInteger(v)&&v>=0?v.toLocaleString(locale()):'—';
+function jobName(key){
+  const names={
+    results:t('Race results','Résultats','比赛成绩'),schedules:t('Start lists','Listes de départ','出发名单'),
+    calendar:t('Meet calendar','Calendrier','赛事日历'),streams:t('Live video','Vidéos en direct','直播'),
+    markers:t('Race timestamps','Repères vidéo','视频时间点'),replays:t('Replay checks','Rediffusions','回放检查'),
+    history:t('Archives','Archives','历史赛事'),upload:t('Publishing','Publication','发布'),
+    lookup:t('Race lookup','Recherche de course','比赛查询')
+  };
+  return names[String(key).replace(/^lookup\d+$/,'lookup')]||t('Sync','Synchronisation','同步');
+}
+function activity(s,live,settings,applied){
+  const jobs=Array.isArray(s.active_jobs)?s.active_jobs:null;
+  const rows=Array.isArray(s.last_jobs)?s.last_jobs:[];
+  const recent=s.results_check||s.last_check;
+  const cadence=settings[s.active_meets>0?'results':'results_idle'];
+  const title=!live?t('Last known activity','Dernière activité connue','最近一次活动'):
+    s.paused?pause():jobs?.length?t('In progress','En cours','正在处理'):
+    jobs?t('Between checks','Entre deux vérifications','等待下次检查'):
+    t('Result checks','Vérifications des résultats','成绩检查');
+  const plan=live&&!s.paused&&applied&&cadence?
+    t('Check interval · ','Intervalle · ','检查间隔 · ')+interval(cadence):'';
+  const active=Number.isFinite(s.active_meets)?t('Meets monitored','Compétitions suivies','重点监控赛事')+' · '+countText(s.active_meets):'';
+  const changed=j=>j.job==='upload'?t('Published','Publiés','已发布')+' '+countText(j.changes):
+    String(j.job).startsWith('lookup')?'':t('Reports','Rapports','报告')+' '+countText(j.items)+' · '+t('Changes','Modifications','变更')+' '+countText(j.changes);
+  return `<section class="sy-activity">
+    <div class="sy-row"><h3>${title}</h3><small>${[active,plan].filter(Boolean).join(' · ')}</small></div>
+    ${live&&!s.paused&&jobs?.length?jobs.map(j=>`<div class="sy-row sy-running">
+      <strong>${esc(jobName(j.job))} ${j.meet?' · '+esc(j.meet):''}</strong>
+      <small>${j.job==='upload'?t('Sending','Envoi','上传中')+' '+countText(j.items)+' · ':j.items&&!String(j.job).startsWith('lookup')?changed(j)+' · ':''}${t('Started','Début','开始')} ${stamp(j.since)}</small>
+    </div>`).join(''):''}
+    <dl class="sy-times">
+      ${detail(s.results_check?t('Last result check','Dernier contrôle des résultats','上次成绩检查'):t('Last check','Dernière vérification','上次检查'),stamp(recent))}
+      ${detail(t('Last upload','Dernier envoi','上次上传'),stamp(s.last_publish))}
+      ${detail(t('Next scheduled check','Prochain contrôle prévu','下次计划检查'),live&&!s.paused?(Date.parse(s.next_check)<Date.now()?t('Awaiting report','En attente du rapport','等待报告'):stamp(s.next_check)):'—')}
+    </dl>
+    ${rows.length?`<details class="sy-readings" data-part="jobs"><summary>${t('Recent activity','Activité récente','最近活动')}</summary>
+      ${rows.map(j=>`<div class="sy-row sy-job"><strong>${esc(jobName(j.job))}</strong>
+        <small class="${j.ok?'':'sy-danger'}">${j.ok?changed(j)||t('Complete','Terminé','完成'):t('Failed','Échec','失败')}</small>
+        <small>${stamp(j.at)}</small></div>`).join('')}</details>`:''}
+  </section>`;
+}
+function queueSummary(s,site,settings,applied,live){
+  const match=/^(\d+) archive checks waiting/.exec(s.history||'');
+  const pending=s.history_pending??(match?Number(match[1]):null);
+  const held=!live?t('Last report','Dernier rapport','上次报告'):
+    s.paused||applied&&settings.history==='paused'?pause():
+    s.feed_mb>=3500||s.db_mb>=390?t('Usage limit','Limite atteinte','用量已达上限'):
+    s.queue>5500?t('Uploads first','Envois prioritaires','优先上传'):
+    s.active_meets>0?t('Waiting for meets to finish','En attente de la fin des compétitions','等待赛事结束'):
+    applied&&settings.history==='night'?t('Overnight only','La nuit uniquement','仅夜间检查'):
+    t('Background checks','En arrière-plan','后台检查');
+  const card=(label,n,hint)=>`<div><dt>${label}</dt><dd>${countText(n)}</dd><small>${hint}</small></div>`;
+  const parts=s.queue===0||Number.isFinite(s.queue_heats)?
+    [t('Races','Courses','比赛')+' '+countText(s.queue_heats??0),t('Meets','Compétitions','赛事')+' '+countText(s.queue_meets??0)]:
+    [t('Races and meet updates','Courses et compétitions','比赛和赛事更新')];
+  if(s.queue_retry>0)parts.push(t('Retrying','À réessayer','待重试')+' '+countText(s.queue_retry));
+  return `<dl class="sy-queues">
+    ${card(t('Upload queue','Envois en attente','待上传'),s.queue,parts.join(' · '))}
+    ${card(t('Archive checks','Archives en attente','待检查历史赛事'),pending,pending===0?t('Up to date','À jour','已完成'):held)}
+    ${site?.lookups?card(t('Lookups waiting','Recherches en attente','等待查询'),site.lookups.waiting,t('In progress','En cours','处理中')+' '+countText(site.lookups.working)):''}
+  </dl>`;
+}
+function published(s,site){
+  const data=site||s;
+  return `<section class="sy-published">
+    <div class="sy-row"><h3>${site?t('Synced to skaterway.ca','Synchronisé avec skaterway.ca','已同步到 skaterway.ca'):t('Stored on this PC','Sur ce PC','本机已保存')}</h3>
+    ${site?.published?`<small>${t('Last change','Dernière mise à jour','上次变更')} · ${stamp(site.published)}</small>`:''}</div>
+    <dl class="sy-metrics">
+      ${detail(t('Meets','Compétitions','赛事'),countText(data.meets))}
+      ${detail(t('Races','Courses','比赛'),countText(data.races))}
+      ${site?detail(t('Skaters','Patineurs','运动员'),countText(data.people)):''}
+      ${detail(t('Videos','Vidéos','视频'),countText(data.videos))}
+    </dl>
+    ${(site?.recent||[]).map(m=>`<a class="sy-row sy-result" href="#/event/${encodeURIComponent(m.id)}">
+      <strong>${esc(m.name)}</strong><span>${esc(m.day)} · ${t('Races','Courses','比赛')} ${countText(m.races)} ›</span></a>`).join('')}
+  </section>`;
+}
+function health(device,revision,offline,settings={}) {
   if(!device)return '';
   const s=device.status||{},live=isFresh(device)&&!offline, capacity=s.db_mb>=390;
-  const delayed=s.error||s.sources_failed>0||capacity||s.retrying||device.watch?.issues?.some(i=>!i.clearing)||Number(s.lag)>60;
+  const applied=+device.applied===+revision,site=device.active?device.watch?.live:null;
+  const monitorLate=!(Math.abs(Date.now()-Date.parse(device.watch?.checked))<180000);
+  const delayed=monitorLate||s.error||s.sources_failed>0||capacity||s.retrying||device.watch?.issues?.some(i=>!i.clearing);
   const state=!live ? offline?t('Status unavailable','État indisponible','状态不可用'):device.seen?disabled():noInfo() :
-    s.paused ? pause() : delayed ? t('Needs attention','À vérifier','需要检查') : online();
-  const chip=live && !s.paused && !delayed ? 'sy-good' : 'sy-late';
+    s.paused ? pause() : delayed ? t('Needs attention','À vérifier','需要检查') : s.oval_degraded||s.long_oval?t('Online · Limited coverage','En ligne · Couverture partielle','在线 · 部分来源不可用'):online();
+  const chip=live && !s.paused && !delayed && !s.oval_degraded && !s.long_oval ? 'sy-good' : 'sy-late';
   const report=device.seen?lastReport()+' · '+stamp(device.seen):noInfo();
   const lag=s.lag!=null && Number.isFinite(s.lag) && s.lag>=0 ? interval(s.lag) : '—';
-  const n=v=>Number.isFinite(v)&&v>=0?v.toLocaleString(locale()):'—';
+  const n=countText;
+  const backup=/^(?:Oval timing unavailable).*?([0-9]+) meets on Sportity/.exec(s.long_oval||'');
+  const oval=backup?t('Calgary Oval timing unavailable. Retrying automatically. Sportity lists '+backup[1]+' meets.',
+    'Chronométrage de Calgary inaccessible. Nouvel essai automatique. Sportity liste '+backup[1]+' compétitions.',
+    '卡尔加里速滑馆计时服务不可用，正在自动重试。Sportity 列出了 '+backup[1]+' 场赛事。'):s.long_oval;
   return `<article class="sy-report panel">
     <div class="section-line">
       <div class="stack-sm"><div class="sy-device-title"><h2>${esc(deviceName(device))}</h2>
         <span class="sy-badge ${chip}">${esc(state)}</span></div>
-        <small>${device.active?publisher():preview()} · ${report}</small>
+        <small>${device.active?publisher():preview()}${s.build?' · v'+esc(s.build):''} · ${report}</small>
       </div>
       ${device.active && +device.applied!==+revision?`<span class="status-flag">${waiting()}</span>`:''}
     </div>
@@ -305,31 +389,25 @@ function health(device,revision,offline) {
       'Espace limité. Les anciens résultats restent en attente pour privilégier le direct. Vérifiez le stockage avant de changer de forfait.',
       '数据库空间不足。已暂停历史成绩上传，优先保留实时成绩。升级前请检查存储空间。'),true):''}
     ${s.error?notice(s.error,true):''}
-    ${s.message&&s.message!==s.error?`<p>${esc(s.message)}</p>`:''}
-    <dl class="sy-metrics">
-      ${detail(t('Active meets','En cours','进行中赛事'),n(s.active_meets))}
-      ${detail(t('Meets','Compétitions','赛事'),n(s.meets))}
-      ${detail(t('Races','Courses','比赛'),n(s.races))}
-      ${detail(t('Videos','Vidéos','视频'),n(s.videos))}
-      ${detail(t('Queued','En attente','排队中'),n(s.queue))}
-    </dl>
-    <dl class="sy-times">
-      ${detail(t('Last check','Dernière vérification','上次检查'),stamp(s.last_check))}
-      ${detail(t('Last publication','Dernière publication','上次发布'),stamp(s.last_publish))}
-      ${detail(t('Next check','Prochaine vérification','下次检查'),live && !s.paused ? stamp(s.next_check) : '—')}
-    </dl>
-    <div class="sy-diagnostics" ${s.lag>=0||s.coverage||s.sources_failed>0||s.history||Number.isFinite(s.db_mb)?'':'hidden'}>
+    ${oval?notice(oval,true):''}
+    ${monitorLate?notice(t('Cloud monitor check overdue. Email alerts may be delayed.','Vérification en retard. Les courriels peuvent être retardés.','云端检查已延迟，邮件通知可能延后。'),true):''}
+    ${activity(s,live,settings,applied)}
+    ${queueSummary(s,site,settings,applied,live)}
+    ${published(s,site)}
+    ${!Array.isArray(s.active_jobs)&&s.build?notice(t('Install Sync 1.2 on this PC to see running tasks and a breakdown of pending uploads.',
+      'Installez Sync 1.2 pour voir les tâches en cours et le détail des envois.',
+      '在此电脑上安装 Sync 1.2 可查看当前任务和待上传明细。')):''}
+    <div class="sy-diagnostics">
+      ${site?`<p>${icon('layers-3',17)}<span>${t('Stored on PC','Sur le PC','本机保存')} · ${t('Meets','Compétitions','赛事')} ${n(s.meets)} · ${t('Races','Courses','比赛')} ${n(s.races)} · ${t('Videos','Vidéos','视频')} ${n(s.videos)}</span></p>`:''}
       ${s.lag>=0?`<p>${icon('timer',17)}<span>${t('Latest result from detection to publication','Dernier résultat, de la détection à la publication','最新成绩从发现到发布')} · <strong>${lag}</strong></span></p>`:''}
-      ${s.recent?.length?`<details class="sy-readings"><summary>${t('Recent meets and start lists','Compétitions et listes de départ','近期赛事和出发名单')}</summary>
+      ${s.recent?.length?`<details class="sy-readings" data-part="meets"><summary>${t('Recent meets and start lists','Compétitions et listes de départ','近期赛事和出发名单')}</summary>
         ${s.recent.slice(0,6).map(m=>`<div class="sy-item"><div class="grow"><strong>${esc(m.name)}</strong>
         <small>${esc([m.day,m.region,m.track].filter(Boolean).join(' · '))}</small>
         <small>${n(m.starts)} ${t('start lists','listes de départ','出发名单')} · ${n(m.races)} ${t('results','résultats','成绩')} · ${n(m.videos)} ${t('videos','vidéos','视频')}</small></div></div>`).join('')}</details>`:''}
       ${s.coverage?`<p>${icon('globe',17)}<span>${t('Meets with results / listed','Avec résultats / inscrites','有成绩的赛事 / 已列出')} · ${esc(s.coverage)}</span></p>`:''}
       ${monitoring(device)}
-      ${s.long_oval?`<p class="sy-danger">${esc(s.long_oval)}</p>`:''}
       ${Array.isArray(s.issues)?s.issues.map(v=>`<p class="sy-danger">${String(v).startsWith('long-oval · URLError')?t('Calgary Oval timing server unreachable. Other sources are still running.', 'Chronométrage de Calgary inaccessible. Les autres sources restent actives.', '卡尔加里速滑馆计时服务暂时无法连接。其他数据源仍在运行。'):esc(v)}</p>`).join(''):''}
       ${s.sources_failed>0?`<p class="sy-danger">${icon('triangle-alert',17)}<span>${t('Sources to check','Sources à vérifier','待检查的来源')} · ${n(s.sources_failed)}</span></p>`:''}
-      ${s.history?`<p>${icon('archive',17)}<span>${esc(s.history)}</span></p>`:''}
       ${Number.isFinite(s.feed_mb)?`<p>${icon('globe',17)}<span>${t('Estimated public feed traffic · 30 days','Trafic estimé du flux public · 30 jours','公共数据流量估算 · 30 天')} · ${n(s.feed_mb)} MB</span></p>`:''}
       ${s.feed_mb>=3500||s.db_mb>=390?`<p class="sy-danger">${t('Historical uploads are on hold. Check usage in Supabase before resuming.','Import historique suspendu. Vérifiez la consommation dans Supabase.','历史上传已暂停。请先查看 Supabase 用量。')}</p>`:''}
       ${Number.isFinite(s.db_mb)?`<p>${icon('layers-3',17)}<span>${t('Database usage','Base de données','数据库用量')} · ${n(s.db_mb)} MB</span></p>`:''}
@@ -553,12 +631,15 @@ function initSchedule(slot,send) {
 function replaceIfChanged(el,html){
   if(el._syHtml===html)return;
   const focused=el.contains(document.activeElement) ? document.activeElement : null;
-  const wasOpen=el.querySelector('.sy-readings')?.open;
-  const readingFocused=focused?.matches('.sy-readings summary');
+  const expanded=$$('.sy-readings[open]',el).map(d=>d.dataset.part);
+  const summary=focused?.closest('.sy-readings')?.dataset.part;
   el.innerHTML=html;
   el._syHtml=html;
-  if(wasOpen)el.querySelector('.sy-readings')?.setAttribute('open','');
-  if(readingFocused)el.querySelector('.sy-readings summary')?.focus({preventScroll:true});
+  for(const d of $$('.sy-readings',el)){
+    if(expanded.includes(d.dataset.part))d.open=true;
+    if(summary===d.dataset.part)d.querySelector('summary')?.focus({preventScroll:true});
+  }
+  if(focused?.matches('.sy-result'))$$('.sy-result',el).find(a=>a.href===focused.href)?.focus({preventScroll:true});
   if(focused){
     const match=$$('button',el).find(btn=>focused.dataset.viewPc?btn.dataset.viewPc===focused.dataset.viewPc:
       focused.dataset.group?btn.dataset.group===focused.dataset.group:
@@ -623,7 +704,7 @@ export function syncAdmin(root,signal) {
       count.hidden=!total;
       const report=$('[data-health]',main),list=$('[data-devices]',main);
       list.hidden=report.hidden=!current;
-      replaceIfChanged(report,health(current,revision,offline));
+      replaceIfChanged(report,health(current,revision,offline,data.settings));
       replaceIfChanged(list,deviceList(devices,viewPC,offline));
       replaceIfChanged($('[data-people]',main),peopleList(contributors));
       if(pairedAt && devices.some(d=>!priorPCs.has(d.id))){

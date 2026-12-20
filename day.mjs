@@ -45,6 +45,7 @@ import {
   saveControl,
   locale,
   loadEvent,
+  loadProfile,
   hasValidTime,
 } from './ui.mjs';
 import { normalise, displayName } from './athlete-model.mjs';
@@ -56,7 +57,6 @@ import {
   progressFor,
   currentHeats,
   racingToday,
-  todayStarts,
   clockFor,
   upcoming,
   fresh,
@@ -125,22 +125,107 @@ const manualTitle=()=>t('Sportity code, image or PDF','Code Sportity, image ou P
 function finderRow(href,title,detail,id){
   return `<a class="list-link" data-focus="finder-${esc(id)}" href="${esc(href)}"><span class="grow"><strong>${esc(title)}</strong>${detail?`<small>${esc(detail)}</small>`:''}</span>${icon('chevron-right',17)}</a>`;
 }
+// Races arrive in document or revision order. Use published dates, times and
+// race numbers instead. The order field is only meaningful within one sheet.
+const raceNumbers=new Intl.Collator('en',{numeric:true,sensitivity:'base'});
+function newestRace(a,b){
+  const date=String(b.date||'').localeCompare(String(a.date||''));
+  if(date)return date;
+  if(a.time&&b.time&&a.time!==b.time)return raceNumbers.compare(b.time,a.time);
+  if(a.order_group&&a.order_group===b.order_group&&Number.isInteger(a.order)&&Number.isInteger(b.order)&&a.order!==b.order)return b.order-a.order;
+  return raceNumbers.compare(b.label||'',a.label||'');
+}
+const raceCount=n=>t(n===1?'1 race':n+' races',n===1?'1 course':n+' courses',n+' 场比赛');
+const newestLabel=()=>t('Newest first','Plus récentes en premier','最新场次在前');
+function athleteHeat(r,person,href,discipline,day){
+  const title=discipline==='LT'&&r.label?r.label:
+    text(r.distance&&r.distance+' m',roundName(r.stage||r.round))||groupLabel(r.group)||dayTitle();
+  const label=r.label&&r.label!==title?raceLinkLabel(r):'';
+  const start=r.status==='start';
+  const date=r.date_precision==='event'?'':shortDate(r.date);
+  const detail=text(date,day&&fresh(day)&&clockFor(r)&&r.time,label,!label&&r.group&&groupLabel(r.group));
+  const score=start?{main:statusTitle(r)}:resultLabel(person);
+  const line=`<span class="grow"><strong>${esc(title)}</strong><small>${esc(detail)}</small></span>
+    <span class="finder-score">${esc(score.main)}${score.detail?`<small>${esc(score.detail)}</small>`:''}</span>`;
+  if(!href){
+    // A start-only row has no results page yet. Show the published field here.
+    return `<details class="finder-start"><summary class="list-link">${line}${icon('chevron-down',17)}</summary>
+      <ul>${r.entries.map(p=>`<li>${esc(text(bib(p),humanName(p),p.club))}</li>`).join('')}</ul>
+      ${r.source?external(r.source,printOnly()):''}</details>`;
+  }
+  return `<a class="list-link" data-focus="finder-${esc(r.event_id||'')}-${esc(r.id||r.race_id)}" href="${esc(href)}">${line}${icon('chevron-right',17)}</a>`;
+}
+async function profileHeats(root,athlete,signal){
+  root.innerHTML=busy(t('Loading races…','Chargement des courses…','正在加载场次…'));
+  let profile;
+  try{profile=await loadProfile(athlete.id)}catch{}
+  if(signal.aborted)return;
+  const meets=new Map();
+  for(const r of profile?.results||[]){
+    if(!meets.has(r.event_id))meets.set(r.event_id,[]);
+    meets.get(r.event_id).push(r);
+  }
+  if(!meets.size){
+    root.innerHTML=`<p role="status">${t('No results available for this profile. Check a meet roster below.','Aucun résultat disponible pour ce profil. Consultez une liste ci-dessous.','该档案暂无可用成绩，请在下方赛事名单中查找。')}</p>`;
+    return;
+  }
+  const groups=Array.from(meets.values(),rows=>rows.sort(newestRace)).sort((a,b)=>
+    String(b[0].date||b[0].event_date||'').localeCompare(String(a[0].date||a[0].event_date||'')));
+  const sections=groups.map((rows,i)=>{
+    const r=rows[0];
+    return `<details class="finder-meet" data-event="${esc(r.event_id)}" ${i?'':'open'}>
+      <summary><span class="grow"><strong>${esc(r.event_name)}</strong>
+      <small>${esc(text(range(r.event_date,r.event_end_date),raceCount(rows.length)))}</small></span>${icon('chevron-down',18)}</summary>
+      <div class="finder-list">${rows.map(r=>athleteHeat(r,r,raceLink(r,athlete.id),r.discipline)).join('')}</div>
+    </details>`;
+  });
+  root.innerHTML=`<h2>${t('Race history','Historique des courses','参赛记录')}</h2>`+sections[0]+
+    (sections.length>1?`<details class="finder-older"><summary class="text-link">${t('Earlier competitions','Compétitions précédentes','往期赛事')} (${sections.length-1}) ${icon('chevron-down',16)}</summary>${sections.slice(1).join('')}</details>`:'');
+  for(const section of $$('.finder-meet,.finder-older',root)){
+    const key=section.dataset.event||'older';
+    if(history.state?.finderOpen?.[key]!==undefined)section.open=history.state.finderOpen[key];
+    section.ontoggle=()=>{
+      if(!signal.aborted)updateState({finderOpen:{...history.state?.finderOpen,[key]:section.open}});
+    };
+  }
+}
+function meetPicker(root,skater){
+  const meets=archive.filter(m=>m.race_count||m.has_starts).sort((a,b)=>b.date.localeCompare(a.date));
+  if(!meets.length)return;
+  const label=t('Search by meet, city or year','Compétition, ville ou année','搜索赛事、城市或年份');
+  root.innerHTML=`<h2>${t('Find a competition','Trouver une compétition','查找赛事')}</h2>
+    <label class="search-field">${icon('search',18)}<input type="search" maxlength="120" autocomplete="off" aria-label="${label}" placeholder="${label}" value="${esc(history.state?.finderMeet||'')}"></label>
+    <div class="finder-list"></div><button type="button" class="text-link">${t('More competitions','Plus de compétitions','更多赛事')}${icon('chevron-down',16)}</button>`;
+  const input=$('input',root),list=$('.finder-list',root),more=$('button',root);
+  let limit=history.state?.finderLimit||4;
+  function render(){
+    const tokens=normalise(input.value).split(' ');
+    const hits=meets.filter(m=>tokens.every(q=>normalise(text(m.name,m.location,m.province,m.date,m.discipline)).includes(q)));
+    list.innerHTML=hits.slice(0,limit).map(m=>finderRow(url('#/race',{event:m.id,skater}),m.name,
+      text(range(m.date,m.end_date),m.location,m.province,m.race_count&&raceCount(m.race_count),m.has_starts&&startTitle()),m.id)).join('')||
+      `<p role="status">${t('No matching competitions','Aucune compétition trouvée','未找到相关赛事')}</p>`;
+    more.hidden=hits.length<=limit;
+  }
+  input.oninput=()=>{limit=4;updateState({finderMeet:input.value,finderLimit:limit});render()};
+  more.onclick=()=>{const i=limit;limit+=12;updateState({finderLimit:limit});render();$$('a',list)[i]?.focus()};
+  render();
+}
+
 async function raceFinder(root,{params},signal,athlete){
   const target=$('#race-finder',root);
   const boardKey=params.get('board'),eventId=params.get('event');
   const day=boardKey && prefs.days[boardKey];
   const meet=archive.find(m=>m.id===eventId);
   const skater=params.get('skater');
-  const linked=byId.get(prefs.personal?.id);
   const changeSkater=t('Change skater','Changer de patineur','更换选手');
   if(!boardKey&&!eventId){
-    target.innerHTML=`${linked?`<div class="finder-selected skater-scope"><strong>${esc(athlete?humanName(athlete):t('All skaters','Tous les patineurs','全部选手'))}</strong>
-      <button type="button" class="text-link" data-change-skater>${athlete?changeSkater:t('Choose skater','Choisir un patineur','选择选手')}</button></div>`:''}
-      <div class="race-today"></div>`;
+    target.innerHTML=`<div class="finder-selected skater-scope"><strong>${esc(athlete?humanName(athlete):t('All skaters','Tous les patineurs','全部选手'))}</strong>
+      <button type="button" class="text-link" data-change-skater>${athlete?changeSkater:t('Choose skater','Choisir un patineur','选择选手')}</button></div>
+      <div class="race-today"></div><div class="finder-profile"></div><div class="finder-meets"></div>`;
     bindSkaterChoice(target,signal,athlete,'#/race',t('Choose from the meet roster','Choisir dans la liste de départ','从参赛名单中选择'));
     const list=$('.race-today',target), slot=$('[data-rink]',root);
-    // One known archive example, never shown alongside a current start list.
-    const sample=archive.find(m=>m.id==='legacy-1'&&m.date==='2026-11-21');
+    if(athlete)profileHeats($('.finder-profile',target),athlete,signal);
+    meetPicker($('.finder-meets',target),skater);
     watchRink(signal,({next,board},pairs)=>{
       const {boards,channels}=racingToday(pairs,[...byMeet.values()]);
       const pinned=!skater&&boards.includes(board)?board:null;
@@ -162,17 +247,16 @@ async function raceFinder(root,{params},signal,athlete){
         slot.replaceChildren();
         delete slot.dataset.last;
       }
+      // Keep the shortcut to the next pinned start, and a separate path
+      // to the full meet even after the last start has finished.
       const rows=[
-        ...boards.filter(d=>d!==pinned).map(d=>finderRow(url('#/race',{board:d.key,skater,today:1}),d.name,
-          fresh(d)?startTitle():t('Saved start list','Liste de départ enregistrée','已保存的出发名单'),d.key)),
-        ...channels.map(m=>finderRow(url('#/race',{meet:m.id,open:1,skater,today:1}),m.name,text(m.place,m.province,'Sportity'),m.id))
+        ...pairs.filter(({day:d,data})=>!d.hidden&&data?.races.length).map(({day:d,data})=>
+          finderRow(url('#/race',{board:d.key,skater}),d.name,
+            text(raceCount(data.races.length),fresh(d)?'Sportity':t('Saved board','Liste enregistrée','已保存的看板')),d.key)),
+        ...channels.filter(m=>!archive.some(e=>e.id===m.liveEvent&&(e.race_count||e.has_starts))).map(m=>
+          finderRow(url('#/race',{meet:m.id,open:1,skater}),m.name,text(m.place,m.province,'Sportity'),m.id))
       ];
-      const content=rows.length?`<h2>${t('Today’s races','Courses du jour','今日比赛')}</h2>${rows.join('')}`:
-        pinned?'':`<p class="race-status" role="status">${icon('flag',18)}${t('No races in progress','Aucune course en cours','暂无进行中的比赛')}</p>
-          ${sample?`<a class="list-link example-race" data-focus="test-race" href="${raceLink({event_id:sample.id,race_id:2})}">
-            <span class="grow"><strong>500 m · ${roundName('Final')} <span class="sample-label">${t('Test race','Démo','示例赛')}</span></strong>
-              <small>${esc(sample.name)} · <time>${esc(shortDate(sample.date))}</time></small></span>
-            ${icon('chevron-right',18)}</a>`:''}`;
+      const content=rows.length?`<h2>${t('At the rink','À la patinoire','赛场信息')}</h2>${rows.join('')}`:'';
       if(list.dataset.last!==content){
         const focus=document.activeElement?.dataset.focus;
         list.dataset.last=content;
@@ -187,36 +271,42 @@ async function raceFinder(root,{params},signal,athlete){
     <a class="text-link" href="${change}">${t('Change meet','Changer de compétition','更换赛事')}</a></div>
     <div class="finder-body">${busy(t('Loading races…','Chargement des courses…','正在加载场次…'))}</div>`;
   const body=$('.finder-body',target);
+  if(day)window.addEventListener('skaterway-day-change',event=>{
+    if(event.detail?.key===boardKey&&event.detail.before!==prefs.days[boardKey]?.revision)refresh();
+  },{signal});
   let data;
   try {data=boardKey?(day&&await readDay(boardKey)):(meet&&await loadEvent(meet.id))}catch{}
   if(signal.aborted)return;
-  if(!data?.races?.length){
+  if(!data?.races?.length&&!data?.starts?.length){
     body.innerHTML=empty(t('No race sheet available','Aucune liste disponible','暂无场次表'),printOnly());
     return;
   }
-  const races=day&&params.get('today')==='1'?todayStarts(day,data):data.races;
-  if(!races.length){
-    body.innerHTML=`<p role="status">${t('No remaining starts today','Aucun autre départ aujourd’hui','今日暂无剩余场次')}</p>
-      <a class="text-link" href="${esc(dayLink(day.key))}">${allTitle()}${icon('arrow-right',16)}</a>`;
-    return;
+  const races=[...(data.races||[])];
+  if(!day){
+    // A posted result supersedes the start sheet for that same race.
+    const posted=new Set(races.map(r=>String(r.id)));
+    for(const r of data.starts||[]){
+      if(!posted.has(String(r.id)))races.push({...r,status:'start'});
+    }
   }
   const roster=new Map();
-  for(const race of races){
+  for(const race of races.sort(newestRace)){
     for(const person of day?race.athletes:race.entries){
       const key=day?localIdentity(person):person.athlete_id;
-      if(!roster.has(key))roster.set(key,{key,person,races:[]});
-      roster.get(key).races.push(race);
+      if(!key)continue;
+      if(!roster.has(key))roster.set(key,{key,person,races:new Map()});
+      roster.get(key).races.set(race.id,{race,person});
     }
   }
   // An old or empty search must not override the linked skater.
   let automatic=!!athlete && !history.state?.finderManual;
-  const exact=automatic && day ? [...roster.values()].filter(({person})=>
+  const exact=automatic ? [...roster.values()].filter(({person})=>
     normalise(humanName(person))===normalise(humanName(athlete))) : [];
   const match=automatic && (day ? (exact.length===1 && exact[0]) : roster.get(athlete.id));
   const label=t('Search by name or bib','Rechercher par nom ou dossard','搜索姓名或号码');
   const switchBar=title=>`<div class="finder-selected skater-scope"><strong role="status">${esc(title)}</strong>
     <button type="button" class="text-link" data-change-skater>${changeSkater}</button></div>`;
-  body.innerHTML=`${day&&!fresh(day)?`<p role="status">${t('Saved copy. Check the official schedule.','Copie enregistrée. Vérifiez l’horaire officiel.','本地副本，请核对官方赛程。')}</p>`:''}
+  body.innerHTML=`${(day&&!fresh(day))||data.staleSync?`<p role="status">${t('Saved copy. Check the official schedule.','Copie enregistrée. Vérifiez l’horaire officiel.','本地副本，请核对官方赛程。')}</p>`:''}
     <label class="search-field">${icon('search',18)}<input type="search" id="finder-name" maxlength="120" autocomplete="off" placeholder="${label}" aria-label="${label}" value="${esc(automatic?'':history.state?.finderName||'')}"></label>
     <div class="finder-list"></div>
     <a class="text-link" href="${esc(day?dayLink(day.key):meetLink(meet.id,true))}">${allTitle()}${icon('arrow-right',16)}</a>`;
@@ -224,45 +314,39 @@ async function raceFinder(root,{params},signal,athlete){
   function show(){
     const q=normalise(input.value), tokens=q.split(' ');
     input.closest('label').hidden=automatic;
-    if(automatic&&!match){
-      out.innerHTML=switchBar(humanName(athlete))+`<p data-unmatched role="status">${exact.length>1?
-        t('Multiple matches. Choose a skater by club or bib.','Plusieurs résultats. Vérifiez le club ou le dossard.','有多个匹配，请确认俱乐部或号码。'):
-        t('No races found for this profile at this meet.','Aucune course trouvée pour ce profil à cette compétition.','该选手在本赛事中暂无场次。')}</p>`;
+    if(automatic&&!match&&!exact.length){
+      out.innerHTML=switchBar(humanName(athlete))+`<p data-unmatched role="status">${t('No races found for this profile at this meet.','Aucune course trouvée pour ce profil à cette compétition.','该选手在本赛事中暂无场次。')}</p>`;
       return;
     }
     if(!automatic&&!q){
       out.replaceChildren();
       return;
     }
-    const hits=automatic?[]:[...roster.values()].filter(({person:p})=>tokens.every(s=>normalise(text(humanName(p),p.bib)).includes(s)));
+    const hits=automatic?exact:[...roster.values()].filter(({person:p})=>tokens.every(s=>normalise(text(humanName(p),p.bib)).includes(s)));
     const selected=automatic?match:hits.find(x=>x.key===history.state?.finderKey)||
       (q&&hits.length===1?hits[0]:null);
     input.closest('label').hidden=!!selected && !!(automatic||history.state?.finderKey);
     if(!selected){
-      out.innerHTML=hits.slice(0,12).map(({person:p},i)=>`<button type="button" class="list-link" data-pick="${i}"><span class="grow"><strong>${esc(humanName(p))}</strong><small>${esc(text(p.club,p.bib))}</small></span>${icon('chevron-right',16)}</button>`).join('')||
+      // A newly synced roster may use its own IDs. A matching name alone
+      // must never silently attach those results to an existing profile.
+      const prompt=automatic?switchBar(humanName(athlete))+`<p role="status">${t('Same name on the roster. Confirm the club or bib to see races.','Même nom sur la liste. Vérifiez le club ou le dossard pour voir les courses.','名单中有同名选手。请核对俱乐部或号码后查看场次。')}</p>`:'';
+      out.innerHTML=prompt+hits.slice(0,12).map(({person:p,races},i)=>`<button type="button" class="list-link" data-pick="${i}"><span class="grow"><strong>${esc(humanName(p))}</strong><small>${esc(text(p.club,bib(p),raceCount(races.size)))}</small></span>${icon('chevron-right',16)}</button>`).join('')||
         `<p role="status">${t('No matching skater. Check the name or competition.','Aucun patineur. Vérifiez le nom ou la compétition.','未找到选手，请检查姓名或赛事。')}</p>`;
       for(const b of $$('[data-pick]',out))b.onclick=()=>{
         const item=hits[+b.dataset.pick];
         input.value=humanName(item.person);
-        updateState({finderName:input.value,finderKey:item.key});show();$('a',out)?.focus();
+        automatic=false;
+        updateState({finderManual:true,finderName:input.value,finderKey:item.key});show();$('a,summary',out)?.focus();
       };
       return;
     }
-    const titles=selected.races.map(r=>{
-      const stage=r.stage||r.round;
-      const round=/^semi[- ]?final$/i.test(stage)?t('Semi','Demi-finale','半决赛'):roundName(stage);
-      if(meet?.discipline==='LT')return r.label;
-      return [r.distance&&r.distance+'m',round].filter(Boolean).join(' ')||groupLabel(r.group)||dayTitle();
-    });
-    out.innerHTML=switchBar(text(humanName(selected.person),selected.person.club,day&&selected.person.bib))+
-      selected.races.map((r,i)=>{
-        const href=day?dayLink(day.key,r.id,{bib:selected.person.bib}):raceLink({event_id:meet.id,race_id:r.id},selected.key);
-        const repeat=titles.indexOf(titles[i])!==titles.lastIndexOf(titles[i]);
-        const names=repeat?(day?r.athletes:r.entries)
-          .filter(p=>(day?localIdentity(p):p.athlete_id)!==selected.key)
-          .slice(0,2).map(humanName).join(', '):'';
-        const detail=text(day&&fresh(day)&&clockFor(r)?r.time:'',repeat&&shortDate(r.date,{year:undefined}),names);
-        return finderRow(href,titles[i],detail,r.id);
+    const matches=[...selected.races.values()];
+    out.innerHTML=switchBar(text(humanName(selected.person),selected.person.club,bib(selected.person)))+
+      `<h3 role="status">${text(raceCount(matches.length),newestLabel())}</h3>`+
+      matches.map(({race:r,person})=>{
+        const href=day?dayLink(day.key,r.id,{bib:person.bib}):
+          r.status==='start'?'':raceLink({event_id:meet.id,race_id:r.id},selected.key);
+        return athleteHeat(r,person,href,meet?.discipline,day);
       }).join('');
   }
   out.onclick=e=>{
@@ -579,7 +663,7 @@ function nextRaces(day, data) {
               )
       : '';
   return `<section class="panel inset next-panel">
-    <div class="section-line"><h2>${mineTitle()}</h2>
+    <div class="section-line"><h2>${t('Upcoming starts','Départs à venir','即将出发')}</h2>
       <button class="text-link" type="button" data-pins>${icon('pin', 16)}${t('Edit pins', 'Modifier', '管理关注')}</button></div>
     <p class="pinned-list">${esc(day.pins.map((p) => text(p.name, bib(p))).join('    /    '))}</p>
     ${lost.length ? `<p class="source-note">${icon('triangle-alert', 17)}${esc(t('No longer in this edition', 'Retirés de cette édition', '本次名单中未找到') + ' · ' + lost.map((p) => p.name).join(', '))}</p>` : ''}
@@ -587,17 +671,16 @@ function nextRaces(day, data) {
       num
         ? `<div class="next-layout"><div>
         ${scheduled
-          .slice(0, 3)
           .map(
             (item) => `<a class="next-row" href="${esc(dayLink(day.key, item.r.id))}">
           <div class="grow"><strong>${esc(nameFor(item.r))}</strong><small>${esc(text(item.people.map(fullName).join(', '), shortDate(item.r.date, { year: undefined }), item.r.time, item.r.timezone))}</small></div>
           ${fresh(day) && countdown(item) ? `<b>${esc(countdown(item))}</b>` : ''}${icon('chevron-right', 17)}</a>`,
           )
           .join('')}
-        ${num > 3 ? `<a class="text-link" href="${esc(stateLink(day))}">${t('All pinned races', 'Toutes les courses épinglées', '全部关注场次')} ${icon('arrow-right', 15)}</a>` : ''}
        </div>${mode}</div>`
         : `<div class="no-starts">${t('No upcoming starts found for these skaters.', 'Aucun départ à venir trouvé pour ces patineurs.', '暂未找到这些选手接下来的场次。')}</div>`
     }
+    <a class="text-link" href="${esc(stateLink(day))}">${t('All pinned races', 'Toutes les courses épinglées', '全部关注场次')} ${icon('arrow-right', 15)}</a>
     ${
       data.scope === 'event'
         ? `<div class="alarm-line">
@@ -761,7 +844,7 @@ function racesIndex(root, day, data, params, records) {
     all: races,
     start: races.filter((r) => r.status === 'start'),
     result: races.filter((r) => r.status === 'result'),
-    mine: availableRaces(day, data),
+    mine: availableRaces(day, data).sort(newestRace),
   };
   let mode = ['start', 'result', 'mine'].includes(params.get('view')) ? params.get('view') : 'all';
   let limit = history.state?.limit || 32;
@@ -808,7 +891,7 @@ function racesIndex(root, day, data, params, records) {
       holder.innerHTML = noRaces();
       return;
     }
-    const items = currentMatches.slice(0, limit);
+    const items = mode==='mine'?currentMatches:currentMatches.slice(0, limit);
     holder.innerHTML = `<div class="panel">${items
       .map(({ r, matching, showName }) => {
         const names = matching.filter((p) => pinned.has(localIdentity(p)));
@@ -829,7 +912,7 @@ function racesIndex(root, day, data, params, records) {
           <span class="sheet-status">${r.status === 'start' ? icon('flag', 14) : icon('list-ordered', 15)}${statusTitle(r)}</span>${icon('chevron-right', 17)}</a>`;
       })
       .join('')}</div>
-      ${currentMatches.length > limit ? `<button type="button" class="btn secondary show-more" data-next>${t('More races', 'Plus de courses', '更多比赛')}${icon('chevron-down', 15)}</button>` : ''}`;
+      ${currentMatches.length > items.length ? `<button type="button" class="btn secondary show-more" data-next>${t('More races', 'Plus de courses', '更多比赛')}${icon('chevron-down', 15)}</button>` : ''}`;
   };
   const recalc = wireFilters(root, (values, query) => {
     const subset = groups[mode];
@@ -842,6 +925,7 @@ function racesIndex(root, day, data, params, records) {
       const matching = rows.filter((p) => query.match(r, p));
       if (matching.length) currentMatches.push({ r, matching, showName: query.active || mode === 'mine' });
     }
+    if(values.q)currentMatches.sort((a,b)=>newestRace(a.r,b.r));
     const count = currentMatches.length;
     $('.filter-summary [role=status]', root).textContent = query.invalid
       ? invalidRange()

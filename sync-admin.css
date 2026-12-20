@@ -50,7 +50,25 @@
 .sy-diagnostics p{align-items:flex-start}
 .sy-diagnostics svg{margin-top:2px}
 .sy-report dd{font-size:15px;font-weight:680;margin-top:3px}
-.sy-metrics{grid-template-columns:repeat(5,minmax(0,1fr));padding-block:17px;border-block:1px solid var(--line)}
+.sy-report h3{font-size:1rem;line-height:1.4;letter-spacing:-.015em;color:var(--ink)}
+.sy-activity,.sy-published{display:grid;gap:12px;min-width:0}
+.sy-row{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:14px}
+.sy-running,.sy-job{padding:8px 0;border-top:1px solid var(--line)}
+.sy-job strong{flex:1 1 140px}
+.sy-job small{flex:1 1 100px}
+.sy-job small:last-child{flex:1 1 160px;text-align:right}
+.sy-job .sy-danger{color:#874119}
+.sy-running{color:var(--link)}
+.sy-report .sy-queues{grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));border-radius:var(--small-radius);background:var(--soft);gap:0;padding:16px 0}
+.sy-queues>div{padding:0 18px;display:flex;flex-direction:column}
+.sy-queues>div+div{border-left:1px solid var(--border)}
+.sy-queues dt{font-weight:600;color:var(--sub)}
+.sy-queues dd{font:720 2rem/1.2 var(--numbers);color:var(--navy);margin:3px 0}
+.sy-queues small,.sy-row small{font-size:13px;line-height:1.45}
+.sy-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+.sy-result{border-top:1px solid var(--line);min-height:44px;padding:10px 0 2px;color:var(--link)}
+.sy-result:hover strong{text-decoration:underline}
+.sy-result span{color:var(--sub);font-variant-numeric:tabular-nums}
 .sy-metrics dd{font-size:1.65rem;letter-spacing:-.02em;font-family:var(--numbers);line-height:1.18;color:var(--navy)}
 .sy-times{grid-template-columns:repeat(3,minmax(0,1fr))}
 .sy-item{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
@@ -92,7 +110,13 @@
 .sy-dialog .button-line{justify-content:flex-end}
 @media(max-width:680px){
   .sy-admin{padding-top:16px}
-  .sy-admin .sy-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+  .sy-admin .sy-metrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  .sy-report .sy-queues{grid-template-columns:1fr;padding:0 14px}
+  .sy-queues>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 12px;padding:10px 0}
+  .sy-queues>div+div{border-left:0;border-top:1px solid var(--border)}
+  .sy-queues dd{grid-area:1/2/3/3;font-size:1.5rem}
+  .sy-job small:last-child{text-align:left}
+  .sy-job strong{flex-basis:100%}
   .sy-times{grid-template-columns:1fr}
   .sy-times>div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:3px 12px}
   .sy-times dd{margin:0;font-size:14px}
@@ -116,7 +140,7 @@
   .sy-line span:first-child{grid-column:1/-1}
   .sy-hd span:first-child{display:none}
   .sy-tabs button{font-size:13px}
-  .sy-admin .sy-metrics{gap:13px 7px}
+  .sy-admin .sy-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 7px}
   .sy-filters{display:grid;grid-template-columns:1fr 1fr}
   .sy-filters button{font-size:13px;padding:4px 6px}
 }
